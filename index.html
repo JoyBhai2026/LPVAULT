@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#2563eb" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
-  <title>LedgerPulse v2.6 — Offline Private Vault</title>
+  <title>LedgerPulse v2.7 — Offline Private Vault</title>
   <style>
     :root {
       --bg: #f4f6fb; --surface: #ffffff; --surface-2: #f8fafc; --surface-3: #eef2f7;
@@ -15,6 +15,10 @@
       --danger: #dc2626; --danger-soft: rgba(220, 38, 38, 0.12);
       --warning: #d97706; --warning-soft: rgba(217, 119, 6, 0.14);
       --purple: #7c3aed; --purple-soft: rgba(124, 58, 237, 0.12);
+      --teal: #0d9488; --teal-soft: rgba(13, 148, 136, 0.13);
+      --indigo: #4f46e5; --indigo-soft: rgba(79, 70, 229, 0.12);
+      --rose: #e11d48; --rose-soft: rgba(225, 29, 72, 0.12);
+      --cyan: #0891b2; --cyan-soft: rgba(8, 145, 178, 0.12);
       --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
       --shadow-md: 0 8px 24px -8px rgba(15, 23, 42, 0.10);
       --shadow-lg: 0 24px 48px -12px rgba(15, 23, 42, 0.22);
@@ -29,6 +33,10 @@
       --danger: #f87171; --danger-soft: rgba(248, 113, 113, 0.16);
       --warning: #fbbf24; --warning-soft: rgba(251, 191, 36, 0.16);
       --purple: #a78bfa; --purple-soft: rgba(167, 139, 250, 0.16);
+      --teal: #2dd4bf; --teal-soft: rgba(45, 212, 191, 0.16);
+      --indigo: #818cf8; --indigo-soft: rgba(129, 140, 248, 0.16);
+      --rose: #fb7185; --rose-soft: rgba(251, 113, 133, 0.16);
+      --cyan: #22d3ee; --cyan-soft: rgba(34, 211, 238, 0.16);
       --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
       --shadow-md: 0 10px 28px -8px rgba(0, 0, 0, 0.45);
       --shadow-lg: 0 28px 56px -14px rgba(0, 0, 0, 0.65);
@@ -243,6 +251,29 @@
       background: var(--warning-soft); border: 1px solid rgba(217, 119, 6, 0.25);
     }
 
+    /* v2.7 Top 6 Metrics & Colourful Insight Cards */
+    .metric-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 960px) { .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .metric-grid { grid-template-columns: 1fr; gap: 10px; } }
+    .metric-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow-sm);
+      display: flex; flex-direction: column; gap: 6px; position: relative; overflow: hidden;
+      border-top: 3px solid var(--primary); min-width: 0;
+    }
+    .metric-card.mc-success { border-top-color: var(--success); }
+    .metric-card.mc-teal { border-top-color: var(--teal); }
+    .metric-card.mc-indigo { border-top-color: var(--indigo); }
+    .metric-card.mc-purple { border-top-color: var(--purple); }
+    .metric-card.mc-warning { border-top-color: var(--warning); }
+    .metric-card.mc-rose { border-top-color: var(--rose); }
+    .split-bar { height: 10px; border-radius: 999px; background: var(--surface-3); overflow: hidden; display: flex; width: 100%; }
+    .split-fixed { background: var(--indigo); height: 100%; transition: width 0.25s ease; }
+    .split-var { background: var(--teal); height: 100%; transition: width 0.25s ease; }
+    .pace-track { position: relative; height: 9px; border-radius: 999px; background: var(--surface-3); overflow: visible; width: 100%; }
+    .pace-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
+    .pace-marker { position: absolute; top: -3px; width: 2px; height: 15px; background: var(--text); border-radius: 2px; opacity: 0.7; }
+
     /* KPI */
     .kpi-label { font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
     .kpi-val { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; margin-top: 4px; }
@@ -395,7 +426,7 @@
       <div class="brand">
         <div class="brand-logo" id="sidebar-logo">₹</div>
         <div style="min-width:0;">
-          <div class="brand-title">LedgerPulse <span class="version-badge">v2.6</span></div>
+          <div class="brand-title">LedgerPulse <span class="version-badge">v2.7</span></div>
           <div class="brand-sub">Offline Private Vault</div>
         </div>
       </div>
@@ -435,7 +466,7 @@
 
 <script>
 /* =====================================================================
- * LedgerPulse v2.6 — Complete Zero-Network Personal Finance & Policy OS
+ * LedgerPulse v2.7 — Complete Zero-Network Personal Finance & Policy OS
  * ===================================================================== */
 (function () {
   'use strict';
@@ -468,7 +499,8 @@
   const FREQUENCIES = ['Annual', 'Semi-Annual', 'Quarterly', 'Monthly', 'Single Premium'];
   const TX_TYPES = ['expense', 'income', 'investment', 'transfer'];
   const PAY_MODES = ['UPI', 'Card', 'NetBanking', 'Cash', 'Auto-Debit', 'Cheque', 'Other'];
-  const CHART_COLORS = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#db2777', '#4f46e5', '#65a30d', '#ea580c'];
+  const CHART_COLORS = ['#2563eb', '#059669', '#d97706', '#e11d48', '#7c3aed', '#0d9488', '#4f46e5', '#0891b2', '#db2777', '#65a30d', '#ea580c'];
+  const FIXED_CATEGORIES = ['Home Loan', 'Rent', 'Utilities', 'Internet & Mobile', 'Insurance', 'EMI & Loans', 'Subscriptions', 'Education', 'Taxes'];
 
   const NAV_ITEMS = [
     { id: 'overview', label: 'Overview', short: 'Overview', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>' },
@@ -968,6 +1000,39 @@
       pInc: snap.income, pExp: snap.expense, pInv: snap.invested, pNet: snap.net, pCount: snap.count, expByCat: snap.byCat
     };
   }
+  function computeTop6Metrics(s) {
+    const t = todayISO();
+    const [yr, mo, dy] = t.split('-').map(Number);
+    const daysInMonth = new Date(yr, mo, 0).getDate();
+    const daysLeft = Math.max(1, daysInMonth - dy + 1);
+    const monthPacePct = Math.round((dy / daysInMonth) * 100);
+    const mSnap = computeTimeframeSnapshot('month');
+    const lmSnap = computeTimeframeSnapshot('last_month');
+
+    const totalBudget = state.budgets.reduce((a, b) => a + safeNum(b.monthlyLimit, 0), 0);
+    const budgetedSpent = state.budgets.reduce((a, b) => a + safeNum(mSnap.byCat[b.category], 0), 0);
+    const utilBaseSpend = totalBudget > 0 ? mSnap.expense : 0;
+    const utilRate = totalBudget > 0 ? (utilBaseSpend / totalBudget) * 100 : 0;
+    const safePool = totalBudget > 0 ? (totalBudget - mSnap.expense) : (mSnap.income - mSnap.expense);
+    const safePerDay = safePool / daysLeft;
+
+    let fixedExp = 0, varExp = 0;
+    Object.entries(s.expByCat).forEach(([cat, val]) => {
+      if (FIXED_CATEGORIES.some((f) => f.toLowerCase() === cat.toLowerCase())) fixedExp += val;
+      else varExp += val;
+    });
+    const fixedPct = s.pExp > 0 ? (fixedExp / s.pExp) * 100 : 0;
+    const varPct = s.pExp > 0 ? (varExp / s.pExp) * 100 : 0;
+
+    const savingsRate = s.pInc > 0 ? ((s.pInc - s.pExp) / s.pInc) * 100 : 0;
+    const momDelta = lmSnap.expense > 0 ? (((mSnap.expense - lmSnap.expense) / lmSnap.expense) * 100) : null;
+
+    return {
+      totalBudget, budgetedSpent, utilRate, monthPacePct, daysLeft, daysInMonth, dayOfMonth: dy,
+      safePool, safePerDay, fixedExp, varExp, fixedPct, varPct,
+      savingsRate, netCashFlow: s.pNet, momDelta, mSnap
+    };
+  }
   function computeLast6MonthsSeries() {
     const t = todayISO();
     const [y, m] = t.split('-').map(Number);
@@ -1073,6 +1138,46 @@
     });
     return `<svg viewBox="0 0 ${W} ${H}" class="chart-svg" role="img" aria-label="Portfolio invested vs current value">${body}</svg>`;
   }
+  function renderSavingsRateChart(series) {
+    const W = 520, H = 190, padL = 44, padR = 16, padT = 18, padB = 34;
+    const cw = W - padL - padR, ch = H - padT - padB;
+    const rates = series.map((s) => s.income > 0 ? Math.max(-50, Math.min(100, ((s.income - s.expense) / s.income) * 100)) : 0);
+    const minR = Math.min(0, ...rates), maxR = Math.max(40, ...rates);
+    const span = Math.max(10, maxR - minR);
+    const yFor = (v) => padT + ch - ((v - minR) / span) * ch;
+    const zeroY = yFor(0);
+    let grid = '', pts = [], dots = '', labels = '';
+    [minR, 0, 20, Math.round(maxR)].filter((v, i, a) => a.indexOf(v) === i).forEach((v) => {
+      const y = yFor(v);
+      grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${v === 0 ? 'var(--text-muted)' : 'var(--border)'}" stroke-dasharray="${v === 0 ? '' : '3 3'}"/>`;
+      grid += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="var(--text-muted)">${Math.round(v)}%</text>`;
+    });
+    series.forEach((s, i) => {
+      const x = padL + (series.length > 1 ? (i * cw) / (series.length - 1) : cw / 2);
+      const r = rates[i];
+      const y = yFor(r);
+      pts.push(`${x},${y}`);
+      const col = r >= 20 ? 'var(--teal)' : r >= 0 ? 'var(--warning)' : 'var(--rose)';
+      const tip = `<strong>${escapeHtml(s.label)}</strong><br/>Savings Rate: ${r.toFixed(1)}%<br/>Net: ${escapeHtml(formatMoney(s.income - s.expense))}`;
+      dots += `<circle cx="${x}" cy="${y}" r="5.5" fill="${col}" stroke="var(--surface)" stroke-width="2" ${tipAttr(tip)} style="cursor:pointer;"/>`;
+      labels += `<text x="${x}" y="${H - 12}" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">${escapeHtml(s.label)}</text>`;
+    });
+    const poly = pts.join(' ');
+    const area = `${padL},${zeroY} ${poly} ${W - padR},${zeroY}`;
+    return `<svg viewBox="0 0 ${W} ${H}" class="chart-svg" role="img" aria-label="6-month savings rate trend chart">${grid}<polygon points="${area}" fill="var(--teal-soft)"/><polyline points="${poly}" fill="none" stroke="var(--teal)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${dots}${labels}</svg>`;
+  }
+  function renderUtilizationGauge(ratePct) {
+    const clamped = Math.max(0, Math.min(100, ratePct));
+    const col = ratePct >= 100 ? 'var(--rose)' : ratePct >= 75 ? 'var(--warning)' : 'var(--success)';
+    const r = 46, cx = 64, cy = 62, halfC = Math.PI * r;
+    const dash = (clamped / 100) * halfC;
+    return `<svg viewBox="0 0 128 78" style="width:124px;height:74px;flex-shrink:0;" role="img" aria-label="Budget utilization gauge">
+      <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="var(--surface-3)" stroke-width="11" stroke-linecap="round"/>
+      <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="${col}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${dash} ${halfC}"/>
+      <text x="${cx}" y="${cy - 8}" text-anchor="middle" font-size="16" font-weight="800" fill="var(--text)" class="sensitive">${Math.round(ratePct)}%</text>
+      <text x="${cx}" y="${cy + 9}" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">utilized</text>
+    </svg>`;
+  }
 
   /* ---------- 10. Toasts & Accessible Modals ---------- */
   function showToast(message, kind = 'info', undoAction = null) {
@@ -1138,7 +1243,7 @@
           <div class="row" style="gap:12px;">
             <div class="brand-logo" style="width:44px;height:44px;font-size:20px;">₹</div>
             <div>
-              <div class="brand-title" style="font-size:19px;">LedgerPulse <span class="version-badge">v2.6</span></div>
+              <div class="brand-title" style="font-size:19px;">LedgerPulse <span class="version-badge">v2.7</span></div>
               <div class="small muted">Zero-network personal finance, CSV import &amp; policy vault</div>
             </div>
           </div>
@@ -1333,6 +1438,7 @@
 
   function renderDashboardView() {
     const s = computeAccountingSummary(ui.period);
+    const m6 = computeTop6Metrics(s);
     const dSnap = computeTimeframeSnapshot('day');
     const wSnap = computeTimeframeSnapshot('week');
     const mSnap = computeTimeframeSnapshot('month');
@@ -1354,13 +1460,14 @@
     const filteredPct = s.pExp > 0 ? ((donutTotal / s.pExp) * 100).toFixed(1) : '0.0';
     const recentTx = [...state.transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
     const periodLabelMap = { day: 'Today', week: 'This Week', month: 'This Month', last_month: 'Last Month', quarter: 'Last 90 Days', year: 'This Year', all: 'All Time' };
+    const srBadge = m6.savingsRate >= 30 ? { txt: 'Excellent', cls: 'pill-success' } : m6.savingsRate >= 20 ? { txt: 'Healthy', cls: 'pill-primary' } : { txt: 'Tight', cls: 'pill-warning' };
 
     return `
       <div class="stack">
         <div class="page-head">
           <div>
             <h1 class="h1">Overview</h1>
-            <div class="small muted">High-level summary across Today, Week, Month &amp; Year</div>
+            <div class="small muted">High-level summary &amp; interactive analytics across Today, Week, Month &amp; Year</div>
           </div>
           <select class="select" id="dash-period" style="width:auto;min-width:146px;">
             ${Object.entries(periodLabelMap).map(([k, v]) => `<option value="${k}" ${ui.period === k ? 'selected' : ''}>${v}</option>`).join('')}
@@ -1393,6 +1500,60 @@
               <div class="pulse-bar"><div class="pulse-bar-in" style="width:${inPct}%"></div><div class="pulse-bar-out" style="width:${outPct}%"></div></div>
             </button>`;
           }).join('')}
+        </div>
+
+        <!-- Top 6 Must-Have Financial Metrics -->
+        <div class="metric-grid">
+          <div class="metric-card ${m6.netCashFlow >= 0 ? 'mc-success' : 'mc-rose'}">
+            <div class="row-between"><span class="kpi-label">1. Net Cash Flow</span>${m6.momDelta !== null ? `<span class="pill ${m6.momDelta <= 0 ? 'pill-success' : 'pill-warning'}">${m6.momDelta <= 0 ? '↓' : '↑'} ${Math.abs(m6.momDelta).toFixed(0)}% MoM</span>` : ''}</div>
+            <div class="kpi-val tabular sensitive ${m6.netCashFlow >= 0 ? 'text-success' : 'text-danger'}">${escapeHtml(formatMoney(m6.netCashFlow, { showPlus: true }))}</div>
+            <div class="kpi-sub">${escapeHtml(periodLabelMap[ui.period] || '')}: In − Out</div>
+          </div>
+
+          <div class="metric-card mc-teal">
+            <div class="row-between"><span class="kpi-label">2. Safe-to-Spend Today</span><span class="pill pill-primary">${m6.daysLeft}d left</span></div>
+            <div class="kpi-val tabular sensitive ${m6.safePerDay >= 0 ? '' : 'text-danger'}">${escapeHtml(formatMoney(m6.safePerDay))}<span class="tiny muted">/day</span></div>
+            <div class="kpi-sub">Pool: <span class="strong sensitive">${escapeHtml(formatCompact(m6.safePool))}</span>${m6.totalBudget > 0 ? ' (vs budget)' : ' (vs income)'}</div>
+          </div>
+
+          <div class="metric-card mc-indigo">
+            <div class="row-between"><span class="kpi-label">3. Savings Rate</span><span class="pill ${srBadge.cls}">${srBadge.txt}</span></div>
+            <div class="kpi-val tabular sensitive">${m6.savingsRate.toFixed(1)}%</div>
+            <div class="kpi-sub">Income kept after expenses (excl. SIPs)</div>
+          </div>
+
+          <div class="metric-card mc-purple">
+            <div class="row-between" style="align-items:center;">
+              <div style="min-width:0;">
+                <span class="kpi-label">4. Budget Utilization</span>
+                <div class="kpi-val tabular sensitive" style="font-size:19px;">${m6.totalBudget > 0 ? `${m6.utilRate.toFixed(0)}%` : 'No budget'}</div>
+                <div class="kpi-sub">Day ${m6.dayOfMonth}/${m6.daysInMonth} (${m6.monthPacePct}% pace)</div>
+              </div>
+              ${m6.totalBudget > 0 ? renderUtilizationGauge(m6.utilRate) : ''}
+            </div>
+          </div>
+
+          <div class="metric-card mc-warning" style="grid-column: span 1;">
+            <div class="row-between"><span class="kpi-label">5. Fixed vs Variable</span><span class="tiny muted">${escapeHtml(periodLabelMap[ui.period] || '')}</span></div>
+            <div class="split-bar" style="margin:6px 0 4px;">
+              <div class="split-fixed" style="width:${m6.fixedPct}%"></div>
+              <div class="split-var" style="width:${m6.varPct}%"></div>
+            </div>
+            <div class="row-between small">
+              <span><span style="color:var(--indigo);">●</span> Fixed <strong class="tabular sensitive">${m6.fixedPct.toFixed(0)}%</strong></span>
+              <span><span style="color:var(--teal);">●</span> Variable <strong class="tabular sensitive">${m6.varPct.toFixed(0)}%</strong></span>
+            </div>
+          </div>
+
+          <div class="metric-card">
+            <div class="row-between"><span class="kpi-label">6. Budgeted vs Actual</span><button class="btn btn-sm" type="button" data-nav="plans" style="min-height:26px;padding:2px 8px;font-size:11px;">Edit</button></div>
+            <div class="kpi-val tabular sensitive" style="font-size:18px;">${m6.totalBudget > 0 ? `${escapeHtml(formatCompact(m6.mSnap.expense))} / ${escapeHtml(formatCompact(m6.totalBudget))}` : 'Set a budget'}</div>
+            <div class="pace-track" style="margin-top:4px;">
+              <div class="pace-fill" style="width:${Math.min(100, m6.utilRate)}%;background:${m6.utilRate >= 100 ? 'var(--rose)' : m6.utilRate >= 75 ? 'var(--warning)' : 'var(--success)'};"></div>
+              <div class="pace-marker" style="left:${m6.monthPacePct}%;" title="Month pace"></div>
+            </div>
+            <div class="tiny muted">Vertical mark = today's month pace</div>
+          </div>
         </div>
 
         <div class="grid-4">
@@ -1432,6 +1593,16 @@
 
           <div class="card stack" style="gap:10px;">
             <div class="row-between">
+              <h2 class="h2">Savings Rate Trend (6M)</h2>
+              <span class="pill" style="background:var(--teal-soft);color:var(--teal);">Target ≥ 20%</span>
+            </div>
+            <div class="chart-box">${renderSavingsRateChart(series)}</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card stack" style="gap:10px;">
+            <div class="row-between">
               <h2 class="h2">Expense Mix <span class="tiny muted">(${escapeHtml(periodLabelMap[ui.period] || '')})</span></h2>
               ${activeCat !== 'all' ? `<span class="pill pill-primary sensitive">${escapeHtml(filteredPct)}% of total</span>` : ''}
             </div>
@@ -1453,6 +1624,22 @@
               ${expItemsAll.map((it) => `<button type="button" class="chip ${activeCat === it.label ? 'active' : ''}" data-exp-cat="${escapeHtml(it.label)}">${escapeHtml(it.label)}</button>`).join('')}
             </div>` : ''}
             <div class="chart-box">${renderDonutChart(filteredExpItems, activeCat === 'all' ? 'Spent' : activeCat.slice(0, 12), formatCompact(donutTotal))}</div>
+          </div>
+
+          <div class="card stack" style="gap:10px;">
+            <div class="row-between">
+              <h2 class="h2">Category Budget vs. Actual</h2>
+              <button class="btn btn-sm" type="button" data-nav="plans">Manage</button>
+            </div>
+            ${state.budgets.length ? `<div class="stack" style="gap:10px;">${state.budgets.map((b) => {
+              const spent = m6.mSnap.byCat[b.category] || 0;
+              const pct = b.monthlyLimit > 0 ? (spent / b.monthlyLimit) * 100 : 0;
+              const col = pct >= 100 ? 'var(--rose)' : pct >= 75 ? 'var(--warning)' : 'var(--teal)';
+              return `<div class="stack" style="gap:4px;">
+                <div class="row-between small"><span class="strong">${escapeHtml(b.category)}</span><span class="tabular sensitive">${escapeHtml(formatCompact(spent))} / ${escapeHtml(formatCompact(b.monthlyLimit))} (${pct.toFixed(0)}%)</span></div>
+                <div class="pace-track"><div class="pace-fill" style="width:${Math.min(100, pct)}%;background:${col};"></div><div class="pace-marker" style="left:${m6.monthPacePct}%;"></div></div>
+              </div>`;
+            }).join('')}</div>` : `<div class="empty"><div class="empty-title">No monthly budgets yet</div><div class="small">Set limits under <strong>Plans &amp; Policies</strong> to unlock live pace bars.</div></div>`}
           </div>
         </div>
 
