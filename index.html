@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
-  <title>LedgerPulse v2.9 — Offline Private Vault</title>
+  <title>LedgerPulse v3.0 — Offline Private Vault</title>
   <style>
     /* ============================================================
        DESIGN TOKENS & THEME SYSTEM
@@ -37,33 +37,6 @@
       --radius-sm: 10px;
       --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 16px rgba(15, 23, 42, 0.04);
       --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) {
-        --bg: #0b1120;
-        --surface: #111827;
-        --surface-2: #1e293b;
-        --border: #263244;
-        --text: #f1f5f9;
-        --text-muted: #94a3b8;
-        --primary: #14b8a6;
-        --primary-hover: #0d9488;
-        --primary-soft: rgba(20, 184, 166, 0.16);
-        --indigo: #818cf8;
-        --indigo-soft: rgba(129, 140, 248, 0.16);
-        --cyan: #22d3ee;
-        --cyan-soft: rgba(34, 211, 238, 0.14);
-        --purple: #a78bfa;
-        --purple-soft: rgba(167, 139, 250, 0.16);
-        --amber: #fbbf24;
-        --amber-soft: rgba(251, 191, 36, 0.16);
-        --danger: #fb7185;
-        --danger-soft: rgba(251, 113, 133, 0.16);
-        --success: #34d399;
-        --success-soft: rgba(52, 211, 153, 0.16);
-        --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-      }
     }
 
     :root[data-theme="dark"] {
@@ -361,6 +334,8 @@
       'Internet & Mobile', 'Subscriptions', 'Education'
     ]);
 
+    const FOOD_CATEGORIES = new Set(['Groceries', 'Dining', 'Office Dining']);
+
     const CHART_COLORS = ['#0f766e', '#4f46e5', '#e11d48', '#0891b2', '#d97706', '#7c3aed', '#059669', '#ec4899'];
 
     const NAV_ITEMS = [
@@ -525,13 +500,13 @@
        ============================================================ */
     function createEmptyState(currency = 'INR', openingBalance = 0) {
       return {
-        version: '2.9',
+        version: '3.0',
         isDemo: false,
         settings: {
           currency,
           openingBalance: roundMoney(openingBalance),
           autoLockMins: 5,
-          theme: 'system',
+          theme: 'light',
           csvDateOrder: 'DMY',
           lastBackupAt: null,
         },
@@ -755,9 +730,9 @@
     }
 
     function applyTheme() {
-      const t = state?.settings?.theme || 'system';
-      if (t === 'system') document.documentElement.removeAttribute('data-theme');
-      else document.documentElement.setAttribute('data-theme', t);
+      const t = state?.settings?.theme || 'light';
+      if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+      else document.documentElement.setAttribute('data-theme', 'light');
     }
 
     function resetIdleTimer() {
@@ -1031,53 +1006,75 @@
         </svg>`;
     }
 
-    /* ============================================================
-       9. TOASTS, MODALS & CONFIRMATION DIALOGS
-       ============================================================ */
-    function showToast(msg, tone = 'info', undoFn = null) {
-      const root = document.getElementById('toast-root');
-      const el = document.createElement('div');
-      el.className = `toast ${tone}`;
-      el.innerHTML = `<span>${escapeHtml(msg)}</span>${undoFn ? '<button class="btn btn-sm" type="button" style="min-height:24px;padding:2px 8px;">Undo</button>' : ''}`;
-      if (undoFn) {
-        el.querySelector('button').onclick = async () => { el.remove(); await undoFn(); };
+    function renderDayOfWeekChart(txList) {
+      const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const totals = [0, 0, 0, 0, 0, 0, 0];
+      txList.forEach((t) => {
+        if (t.type !== 'Expense') return;
+        const dt = new Date(`${t.date}T00:00:00`);
+        if (Number.isNaN(dt.getTime())) return;
+        const idx = (dt.getDay() + 6) % 7;
+        totals[idx] += t.amount;
+      });
+      const maxVal = Math.max(100, ...totals);
+      const peakIdx = totals.indexOf(Math.max(...totals));
+      const w = 440, h = 165, padL = 12, padR = 12, padT = 22, padB = 26;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+      const slot = plotW / 7;
+      const bw = Math.min(34, slot * 0.6);
+      const bars = totals.map((val, i) => {
+        const cx = padL + i * slot + slot / 2;
+        const bh = Math.round((val / maxVal) * plotH);
+        const col = i === peakIdx && val > 0 ? 'var(--danger)' : 'var(--indigo)';
+        return `
+          <rect x="${cx - bw / 2}" y="${padT + plotH - bh}" width="${bw}" height="${Math.max(3, bh)}" rx="4" fill="${col}" opacity="${val > 0 ? 1 : 0.25}">
+            <title>${names[i]}: ${escapeHtml(formatMoney(val))}</title>
+          </rect>
+          ${val > 0 ? `<text x="${cx}" y="${padT + plotH - bh - 5}" text-anchor="middle" font-size="9" font-weight="700" fill="var(--text)">${escapeHtml(formatCompact(val))}</text>` : ''}
+          <text x="${cx}" y="${h - 8}" text-anchor="middle" font-size="10" font-weight="${i === peakIdx && val > 0 ? '800' : '600'}" fill="${i === peakIdx && val > 0 ? 'var(--danger)' : 'var(--text-muted)'}">${names[i]}</text>`;
+      }).join('');
+      return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Day of Week Spend Chart">
+        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="var(--border)" stroke-width="1"/>
+        ${bars}
+      </svg>`;
+    }
+
+    function renderBurnDownChart(txList, targetPool, daysTotal, daysElapsed) {
+      const w = 440, h = 165, padL = 18, padR = 16, padT = 18, padB = 26;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+      const safeTarget = Math.max(100, targetPool || 100);
+      const daily = {};
+      txList.forEach((t) => {
+        if (t.type !== 'Expense') return;
+        const d = parseInt(String(t.date).slice(8, 10), 10);
+        if (!Number.isNaN(d)) daily[d] = (daily[d] || 0) + t.amount;
+      });
+      const maxDay = Math.max(1, Math.min(31, daysTotal || 30));
+      const curDay = Math.max(1, Math.min(maxDay, daysElapsed || maxDay));
+      let cum = 0;
+      const pts = [];
+      for (let d = 1; d <= curDay; d++) {
+        cum += daily[d] || 0;
+        pts.push({ d, cum });
       }
-      root.appendChild(el);
-      setTimeout(() => { if (el.parentNode) el.remove(); }, undoFn ? 5200 : 3200);
-    }
-
-    function openModal(html, opts = {}) {
-      closeModal();
-      modalReturnFocus = document.activeElement;
-      const root = document.getElementById('modal-root');
-      const backdrop = document.createElement('div');
-      backdrop.className = 'modal-backdrop';
-      backdrop.innerHTML = `<div class="modal-sheet ${opts.lg ? 'lg' : ''}" role="dialog" aria-modal="true">${html}</div>`;
-      backdrop.onclick = (e) => { if (e.target === backdrop) closeModal(); };
-      backdrop.querySelectorAll('[data-close-modal]').forEach((b) => b.onclick = closeModal);
-      root.appendChild(backdrop);
-      const firstInput = backdrop.querySelector('input, select, textarea, button.btn-primary');
-      if (firstInput) setTimeout(() => firstInput.focus(), 20);
-      return backdrop.querySelector('.modal-sheet');
-    }
-
-    function closeModal() {
-      const root = document.getElementById('modal-root');
-      root.innerHTML = '';
-      if (modalReturnFocus && typeof modalReturnFocus.focus === 'function') {
-        try { modalReturnFocus.focus(); } catch {}
-      }
-    }
-
-    function openConfirmDialog(title, message, onConfirm, confirmLabel = 'Confirm', danger = true) {
-      const m = openModal(`
-        <div class="row-between"><h2 class="h2">${escapeHtml(title)}</h2><button class="btn btn-icon btn-sm" type="button" data-close-modal>✕</button></div>
-        <div class="small muted">${escapeHtml(message)}</div>
-        <div class="row" style="justify-content:flex-end;gap:8px;">
-          <button class="btn" type="button" data-close-modal>Cancel</button>
-          <button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" type="button" id="cf-yes">${escapeHtml(confirmLabel)}</button>
-        </div>`);
-      m.querySelector('#cf-yes').onclick = async () => { closeModal(); await onConfirm(); };
+      const maxY = Math.max(safeTarget, cum, 100);
+      const xOf = (d) => padL + ((d - 1) / Math.max(1, maxDay - 1)) * plotW;
+      const yOf = (v) => padT + plotH - (v / maxY) * plotH;
+      const pacePath = `M${xOf(1).toFixed(1)},${yOf(0).toFixed(1)} L${xOf(maxDay).toFixed(1)},${yOf(safeTarget).toFixed(1)}`;
+      const actualPath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.d).toFixed(1)},${yOf(p.cum).toFixed(1)}`).join(' ');
+      const last = pts[pts.length - 1] || { d: 1, cum: 0 };
+      const idealNow = (safeTarget * curDay) / maxDay;
+      const over = last.cum > idealNow;
+      return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Daily Spend Pace Line">
+        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="var(--border)" stroke-width="1"/>
+        <path d="${pacePath}" fill="none" stroke="var(--text-muted)" stroke-width="1.5" stroke-dasharray="4,4" />
+        <path d="${actualPath}" fill="none" stroke="${over ? 'var(--danger)' : 'var(--primary)'}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="${xOf(last.d).toFixed(1)}" cy="${yOf(last.cum).toFixed(1)}" r="4.5" fill="${over ? 'var(--danger)' : 'var(--primary)'}" stroke="var(--surface)" stroke-width="1.5">
+          <title>Day ${last.d}: ${escapeHtml(formatMoney(last.cum))} vs Ideal ${escapeHtml(formatMoney(idealNow))}</title>
+        </circle>
+        <text x="${padL}" y="${h - 8}" font-size="9.5" fill="var(--text-muted)">Day 1</text>
+        <text x="${w - padR}" y="${h - 8}" text-anchor="end" font-size="9.5" fill="var(--text-muted)">Day ${maxDay}</text>
+      </svg>`;
     }
 
     /* ============================================================
@@ -1091,7 +1088,7 @@
             <div class="row" style="gap:10px;">
               <div class="brand-logo">₹</div>
               <div>
-                <div class="brand-title" style="font-size:19px;">LedgerPulse <span class="version-badge">v2.9</span></div>
+                <div class="brand-title" style="font-size:19px;">LedgerPulse <span class="version-badge">v3.0</span></div>
                 <div class="small muted">Zero-network personal finance, CSV import &amp; policy vault</div>
               </div>
             </div>
@@ -1255,18 +1252,41 @@
       const expItemsAll = Object.entries(expMap).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
       const highestCat = expItemsAll[0] || null;
       const shownTotal = expItemsAll.reduce((acc, it) => acc + it.value, 0);
-      const activeCatTotal = ui.dashCategoryFilter === 'ALL' ? shownTotal : (expMap[ui.dashCategoryFilter] || 0);
+      const isFoodLens = ui.dashCategoryFilter === '__FOOD__';
+      const activeCatTotal = ui.dashCategoryFilter === 'ALL'
+        ? shownTotal
+        : isFoodLens
+          ? expItemsAll.filter((it) => FOOD_CATEGORIES.has(it.label)).reduce((acc, it) => acc + it.value, 0)
+          : (expMap[ui.dashCategoryFilter] || 0);
+      const totalFoodAmt = filteredExpTx.filter((t) => FOOD_CATEGORIES.has(t.category)).reduce((acc, t) => acc + t.amount, 0);
+
+      // True Spendable Wallet (Income - Fixed Bills - SIPs)
+      const spendablePool = roundMoney(s.pInc - s.fixedExp - s.pInv);
+      const spendableLeft = roundMoney(spendablePool - s.varExp);
+      const trueSafePerDay = roundMoney(spendableLeft / Math.max(1, s.daysLeft));
+      const spendablePct = spendablePool > 0 ? Math.min(100, Math.round((s.varExp / spendablePool) * 100)) : 0;
+
+      // Upcoming Insurance Renewals (within 45 days)
+      const todayStr = todayISO();
+      const upcomingPols = state.policies.filter((p) => {
+        if (!p.renewalDate) return false;
+        const diff = Math.round((new Date(`${p.renewalDate}T00:00:00`) - new Date(`${todayStr}T00:00:00`)) / 86400000);
+        return diff >= 0 && diff <= 45;
+      }).sort((a, b) => a.renewalDate.localeCompare(b.renewalDate));
+
+      // Active chart/feed transactions matching category or Total Food lens
+      const activeFeedTx = s.inRange.filter((t) => {
+        if (ui.dashFixedFilter !== 'ALL' && t.type === 'Expense') {
+          if (ui.dashFixedFilter === 'FIXED' && !FIXED_CATEGORIES.has(t.category)) return false;
+          if (ui.dashFixedFilter === 'VARIABLE' && FIXED_CATEGORIES.has(t.category)) return false;
+        }
+        if (isFoodLens) return FOOD_CATEGORIES.has(t.category);
+        if (ui.dashCategoryFilter !== 'ALL' && t.category !== ui.dashCategoryFilter) return false;
+        return true;
+      });
 
       // Recent Transactions matching active filters
-      const recentTx = [...s.inRange]
-        .filter((t) => {
-          if (ui.dashFixedFilter !== 'ALL' && t.type === 'Expense') {
-            if (ui.dashFixedFilter === 'FIXED' && !FIXED_CATEGORIES.has(t.category)) return false;
-            if (ui.dashFixedFilter === 'VARIABLE' && FIXED_CATEGORIES.has(t.category)) return false;
-          }
-          if (ui.dashCategoryFilter !== 'ALL' && t.category !== ui.dashCategoryFilter) return false;
-          return true;
-        })
+      const recentTx = [...activeFeedTx]
         .sort((a, b) => b.date.localeCompare(a.date))
         .slice(0, 6);
 
@@ -1276,6 +1296,7 @@
       return `
         <div class="stack">
           ${state.isDemo ? `<div class="banner banner-indigo"><span>✨ Viewing Sample Demo Data</span><button class="btn btn-sm" type="button" data-action="exit-demo">Create Clean Vault</button></div>` : ''}
+          ${upcomingPols.length ? `<div class="banner banner-amber"><span>🛡️ Upcoming Renewal: <strong>${escapeHtml(upcomingPols[0].name)}</strong> (${escapeHtml(upcomingPols[0].insurer)}) due <strong>${escapeHtml(upcomingPols[0].renewalDate)}</strong> — <strong class="sensitive">${escapeHtml(formatMoney(upcomingPols[0].premium))}</strong></span><button class="btn btn-sm" type="button" data-action="go-policies">View Policies</button></div>` : ''}
 
           <!-- Sticky Single Filter Bar -->
           <div class="filter-bar">
@@ -1297,50 +1318,34 @@
             <span class="tiny tabular">Avg/day: <strong class="sensitive">${escapeHtml(formatCompact(s.avgDailySpend))}</strong> • ${s.noSpendDays} no-spend d${s.topExpense ? ` • Top: ${escapeHtml(s.topExpense.category)} (${escapeHtml(formatCompact(s.topExpense.amount))})` : ''}</span>
           </div>
 
-          <!-- Compact Square Metric Grid (3x2 desktop / 2x3 mobile) -->
-          <div class="metric-grid">
-            <div class="metric-tile">
-              <div class="metric-accent" style="background:var(--primary);"></div>
-              <div class="metric-label"><span>Net Cash Flow</span><span class="badge ${s.netCashFlow >= 0 ? 'badge-success' : 'badge-danger'}">${s.netDeltaPct !== null ? `${s.netDeltaPct >= 0 ? '↑' : '↓'}${Math.abs(s.netDeltaPct)}%` : 'Net'}</span></div>
-              <div class="metric-value tabular sensitive" style="color:${s.netCashFlow >= 0 ? 'var(--primary)' : 'var(--danger)'};">${escapeHtml(formatCompact(s.netCashFlow))}</div>
-              <div class="metric-sub sensitive">In ${escapeHtml(formatCompact(s.pInc))} • Out ${escapeHtml(formatCompact(s.pExp))}</div>
+          <!-- True Spendable Wallet Hero Card -->
+          <div class="card stack" style="gap:8px;border-left:4px solid var(--primary);">
+            <div class="row-between" style="flex-wrap:wrap;gap:6px;">
+              <div>
+                <div class="tiny muted strong" style="text-transform:uppercase;letter-spacing:0.04em;">True Spendable Wallet (${escapeHtml(s.bounds.label)})</div>
+                <div class="h1 tabular sensitive" style="color:${spendableLeft >= 0 ? 'var(--primary)' : 'var(--danger)'};font-size:22px;">${escapeHtml(formatMoney(spendableLeft))} <span class="small muted" style="font-weight:600;">left for day-to-day</span></div>
+              </div>
+              <span class="badge ${trueSafePerDay >= 0 ? 'badge-teal' : 'badge-danger'}" style="font-size:12px;padding:4px 10px;">Safe/day: <strong class="sensitive">${escapeHtml(formatMoney(trueSafePerDay))}</strong></span>
             </div>
+            <div class="tiny muted sensitive">Income <strong>${escapeHtml(formatCompact(s.pInc))}</strong> − Fixed Bills <strong>${escapeHtml(formatCompact(s.fixedExp))}</strong> − SIPs <strong>${escapeHtml(formatCompact(s.pInv))}</strong> = Spendable Pool <strong>${escapeHtml(formatCompact(spendablePool))}</strong> • Variable Spent: <strong>${escapeHtml(formatCompact(s.varExp))}</strong> (${spendablePct}%)</div>
+            <div class="progress-track"><div class="progress-fill" style="width:${spendablePct}%;background:${spendablePct >= 90 ? 'var(--danger)' : spendablePct >= 70 ? 'var(--amber)' : 'var(--primary)'};"></div><div class="pace-marker" style="left:${s.pacePct}%;"></div></div>
+          </div>
 
-            <div class="metric-tile">
-              <div class="metric-accent" style="background:var(--cyan);"></div>
-              <div class="metric-label"><span>Safe-to-Spend</span><span class="badge badge-cyan">${s.daysLeft}d left</span></div>
-              <div class="metric-value tabular sensitive" style="color:${s.safePerDay >= 0 ? 'var(--cyan)' : 'var(--danger)'};">${escapeHtml(formatCompact(s.safePerDay))}<span class="tiny muted">/d</span></div>
-              <div class="metric-sub sensitive">${escapeHtml(formatCompact(s.safeTotal))} remaining</div>
+          <!-- Clean 3-Item Quick Strip (Replaces confusing 6-tile grid) -->
+          <div class="grid-3">
+            <div class="card" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <div><div class="tiny muted strong">Savings Rate</div><div class="h2 tabular">${s.savingsRate}%</div></div>
+              <span class="badge ${s.savingsRate >= 30 ? 'badge-success' : s.savingsRate >= 20 ? 'badge-indigo' : 'badge-amber'}">${s.savingsRate >= 30 ? 'Great' : s.savingsRate >= 20 ? 'Healthy' : 'Tight'}</span>
             </div>
-
-            <div class="metric-tile">
-              <div class="metric-accent" style="background:var(--indigo);"></div>
-              <div class="metric-label"><span>Savings Rate</span><span class="badge ${s.savingsRate >= 30 ? 'badge-success' : s.savingsRate >= 20 ? 'badge-indigo' : 'badge-amber'}">${s.savingsRate >= 30 ? 'Great' : s.savingsRate >= 20 ? 'Healthy' : 'Tight'}</span></div>
-              <div class="metric-value tabular">${s.savingsRate}%</div>
-              <div class="metric-sub sensitive">Inv ${escapeHtml(formatCompact(s.pInv))} separate</div>
-            </div>
-
-            <div class="metric-tile">
-              <div class="metric-accent" style="background:${s.utilRate !== null && s.utilRate >= 100 ? 'var(--danger)' : s.utilRate !== null && s.utilRate >= 75 ? 'var(--amber)' : 'var(--success)'};"></div>
-              <div class="metric-label"><span>Budget Used</span><span class="tiny">Pace ${s.pacePct}%</span></div>
-              <div class="metric-value tabular">${s.utilRate !== null ? `${s.utilRate}%` : '—'}</div>
+            <div class="card" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <div><div class="tiny muted strong">Budget Used</div><div class="h2 tabular">${s.utilRate !== null ? `${s.utilRate}%` : '—'}</div></div>
               ${s.utilRate !== null
-                ? `<div class="progress-track"><div class="progress-fill" style="width:${Math.min(100, s.utilRate)}%;background:${s.utilRate >= 100 ? 'var(--danger)' : s.utilRate >= 75 ? 'var(--amber)' : 'var(--success)'};"></div><div class="pace-marker" style="left:${s.pacePct}%;"></div></div>`
-                : `<button class="btn btn-sm" type="button" data-action="go-plans" style="min-height:24px;padding:2px 8px;width:fit-content;">+ Set Budget</button>`}
+                ? `<span class="badge ${s.utilRate >= 100 ? 'badge-danger' : s.utilRate >= 75 ? 'badge-amber' : 'badge-success'}">Pace ${s.pacePct}%</span>`
+                : `<button class="btn btn-sm" type="button" data-action="go-plans" style="min-height:24px;padding:2px 8px;">+ Set</button>`}
             </div>
-
-            <div class="metric-tile clickable ${ui.dashFixedFilter !== 'ALL' ? 'active-filter' : ''}" data-action="cycle-fixed" title="Tap to filter Fixed / Variable">
-              <div class="metric-accent" style="background:var(--purple);"></div>
-              <div class="metric-label"><span>Fixed / Var</span><span class="badge badge-purple">${ui.dashFixedFilter}</span></div>
-              <div class="metric-value tabular">${fixPct}<span class="tiny muted"> / ${varPct}%</span></div>
-              <div class="split-bar"><div style="width:${fixPct}%;background:var(--indigo);"></div><div style="width:${varPct}%;background:var(--primary);"></div></div>
-            </div>
-
-            <div class="metric-tile">
-              <div class="metric-accent" style="background:var(--amber);"></div>
-              <div class="metric-label"><span>Net Worth</span><span class="tiny">True</span></div>
-              <div class="metric-value tabular sensitive">${escapeHtml(formatCompact(bal.netWorth))}</div>
-              <div class="metric-sub sensitive">Cash ${escapeHtml(formatCompact(bal.liquidCash))} • Debt ${escapeHtml(formatCompact(bal.totalDebt))}</div>
+            <div class="card" style="padding:10px 12px;">
+              <div class="tiny muted strong">Net Worth</div>
+              <div class="h2 tabular sensitive">${escapeHtml(formatCompact(bal.netWorth))}</div>
             </div>
           </div>
 
@@ -1368,33 +1373,34 @@
             <div class="card stack" style="gap:10px;">
               <div class="row-between">
                 <h2 class="h2">Expense Mix</h2>
-                ${ui.dashCategoryFilter !== 'ALL' ? `<button class="btn btn-sm" type="button" data-dash-cat="ALL">Clear: ${escapeHtml(ui.dashCategoryFilter)} ✕</button>` : ''}
+                ${ui.dashCategoryFilter !== 'ALL' ? `<button class="btn btn-sm" type="button" data-dash-cat="ALL">Clear: ${escapeHtml(isFoodLens ? 'Total Food' : ui.dashCategoryFilter)} ✕</button>` : ''}
               </div>
               ${highestCat ? `<div class="banner banner-amber" style="padding:7px 10px;font-size:12px;"><span>🏆 Highest spent: <strong>${escapeHtml(highestCat.label)}</strong></span><span class="tabular sensitive">${escapeHtml(formatMoney(highestCat.value))} (${Math.round((highestCat.value / Math.max(1, shownTotal)) * 100)}%)</span></div>` : ''}
               <div class="chip-wrap">
                 <button class="chip ${ui.dashCategoryFilter === 'ALL' ? 'active' : ''}" type="button" data-dash-cat="ALL">All</button>
+                ${totalFoodAmt > 0 ? `<button class="chip ${isFoodLens ? 'active' : ''}" type="button" data-dash-cat="__FOOD__">🍽 Total Food (${escapeHtml(formatCompact(totalFoodAmt))})</button>` : ''}
                 ${expItemsAll.slice(0, 8).map((it) => `<button class="chip ${ui.dashCategoryFilter === it.label ? 'active' : ''}" type="button" data-dash-cat="${escapeHtml(it.label)}">${escapeHtml(it.label)}</button>`).join('')}
               </div>
               <div class="row" style="justify-content:center;gap:14px;flex-wrap:wrap;">
-                ${renderDonutChart(expItemsAll, ui.dashCategoryFilter === 'ALL' ? 'Spent' : ui.dashCategoryFilter, formatCompact(activeCatTotal))}
+                ${renderDonutChart(expItemsAll, ui.dashCategoryFilter === 'ALL' ? 'Spent' : isFoodLens ? 'Total Food' : ui.dashCategoryFilter, formatCompact(activeCatTotal))}
               </div>
             </div>
-
-            <div class="card stack" style="gap:10px;">
+          <!-- Day-of-Week & Daily Burn-Down Pace Charts -->
+          <div class="grid-2">
+            <div class="card stack" style="gap:8px;">
               <div class="row-between">
-                <h2 class="h2">Category Budget Pace</h2>
-                <button class="btn btn-sm" type="button" data-action="go-plans">Manage</button>
+                <h2 class="h2">Day-of-Week Spend ${isFoodLens ? '(Food)' : ui.dashCategoryFilter !== 'ALL' ? `(${escapeHtml(ui.dashCategoryFilter)})` : ''}</h2>
+                <span class="tiny muted">Peak day in red</span>
               </div>
-              ${state.budgets.length ? state.budgets.slice(0, 6).map((b) => {
-                const spent = roundMoney(s.expByCat[b.category] || 0);
-                const lim = ui.dashPeriod === 'year' ? b.limit * 12 : ui.dashPeriod === 'quarter' ? b.limit * 3 : b.limit;
-                const pct = lim > 0 ? Math.round((spent / lim) * 100) : 0;
-                const col = pct >= 100 ? 'var(--danger)' : pct >= 75 ? 'var(--amber)' : 'var(--primary)';
-                return `<div class="stack" style="gap:4px;cursor:pointer;" data-dash-cat="${escapeHtml(b.category)}">
-                  <div class="row-between tiny"><span class="strong">${escapeHtml(b.category)}</span><span class="tabular sensitive">${escapeHtml(formatCompact(spent))} / ${escapeHtml(formatCompact(lim))} (${pct}%)</span></div>
-                  <div class="progress-track"><div class="progress-fill" style="width:${Math.min(100, pct)}%;background:${col};"></div></div>
-                </div>`;
-              }).join('') : '<div class="muted small">No category budgets set yet. Add monthly budgets under <strong>Plans</strong> to track pace.</div>'}
+              <div class="chart-box">${renderDayOfWeekChart(activeFeedTx)}</div>
+            </div>
+
+            <div class="card stack" style="gap:8px;">
+              <div class="row-between">
+                <h2 class="h2">Daily Burn-Down Pace</h2>
+                <span class="tiny muted">Dashed = ideal pace</span>
+              </div>
+              <div class="chart-box">${renderBurnDownChart(activeFeedTx.filter((t) => !FIXED_CATEGORIES.has(t.category)), spendablePool > 0 ? spendablePool : s.budgetBase, s.bounds.daysTotal, s.bounds.daysElapsed)}</div>
             </div>
           </div>
 
@@ -1407,7 +1413,7 @@
 
           <div class="card stack" style="gap:8px;">
             <div class="row-between">
-              <h2 class="h2">Recent Entries ${ui.dashCategoryFilter !== 'ALL' ? `• ${escapeHtml(ui.dashCategoryFilter)}` : ''}</h2>
+              <h2 class="h2">Recent Entries ${ui.dashCategoryFilter !== 'ALL' ? `• ${escapeHtml(isFoodLens ? 'Total Food' : ui.dashCategoryFilter)}` : ''}</h2>
               <button class="btn btn-sm" type="button" data-nav="ledger">View All</button>
             </div>
             ${recentTx.length ? recentTx.map((t) => `
@@ -1564,7 +1570,7 @@
           </div>
 
           ${show('budgets') ? `<div class="card stack" style="gap:8px;">
-            <div class="row-between"><h2 class="h2">Monthly Budgets</h2><button class="btn btn-primary btn-sm" type="button" data-action="open-budget">+ Budget</button></div>
+            <div class="row-between" style="flex-wrap:wrap;gap:6px;"><h2 class="h2">Monthly Budgets</h2><div class="row" style="gap:6px;"><button class="btn btn-sm" type="button" data-action="apply-suggested-budget">✨ Apply Suggested Budget</button><button class="btn btn-primary btn-sm" type="button" data-action="open-budget">+ Budget</button></div></div>
             ${state.budgets.length ? state.budgets.map((b) => `<div class="list-item"><span class="strong">${escapeHtml(b.category)}</span><div class="row"><span class="tabular sensitive">${escapeHtml(formatMoney(b.limit))}/mo</span><button class="btn btn-sm" type="button" data-edit-budget="${escapeHtml(b.id)}">Edit</button></div></div>`).join('') : '<div class="muted small">No budgets set.</div>'}
           </div>` : ''}
 
@@ -1668,7 +1674,7 @@
             <div class="brand">
               <div class="brand-logo" id="sidebar-logo">₹</div>
               <div style="min-width:0;">
-                <div class="brand-title">LedgerPulse <span class="version-badge">v2.9</span></div>
+                <div class="brand-title">LedgerPulse <span class="version-badge">v3.0</span></div>
                 <div class="brand-sub">Offline Private Vault</div>
               </div>
             </div>
@@ -1684,7 +1690,7 @@
           <div class="main-wrap">
             <header class="topbar">
               <div class="row" style="gap:8px;">
-                <div class="brand-title" style="font-size:15px;">LedgerPulse <span class="version-badge">v2.9</span></div>
+                <div class="brand-title" style="font-size:15px;">LedgerPulse <span class="version-badge">v3.0</span></div>
               </div>
               <div class="row" style="gap:6px;">
                 <button class="btn btn-icon btn-sm" type="button" data-action="toggle-blur" aria-pressed="${privacyBlur}" title="Toggle privacy blur">${privacyBlur ? '🙈' : '👁'}</button>
@@ -1798,6 +1804,45 @@
       else if (act === 'open-debt') openLiabilityModal(null);
       else if (act === 'open-pol') openPolicyModal(null);
       else if (act === 'go-plans') { activeView = 'plans'; ui.plansTab = 'budgets'; renderApp(); }
+      else if (act === 'go-policies') { activeView = 'plans'; ui.plansTab = 'policies'; renderApp(); }
+      else if (act === 'apply-suggested-budget') {
+        // Compute dynamic average monthly spend per category from actual transactions
+        const expTxs = state.transactions.filter((t) => t.type === 'Expense');
+        if (!expTxs.length) {
+          showToast('Import CSV/SMS or add expenses first to auto-calculate budgets.', 'warn');
+          return;
+        }
+        const months = new Set(expTxs.map((t) => t.date.slice(0, 7)));
+        const monthCount = Math.max(1, months.size);
+        const byCat = {};
+        expTxs.forEach((t) => { byCat[t.category] = (byCat[t.category] || 0) + t.amount; });
+        const annualPrem = state.policies.reduce((s, p) => s + (p.premium || 0), 0);
+        if (annualPrem > 0) {
+          const monthlyIns = Math.ceil(annualPrem / 12 / 100) * 100;
+          byCat['Insurance'] = Math.max(byCat['Insurance'] || 0, monthlyIns * monthCount);
+        }
+        const dynamicList = Object.entries(byCat).map(([category, total]) => ({
+          category,
+          limit: Math.max(100, Math.ceil((total / monthCount) / 100) * 100),
+        }));
+        const totalSug = dynamicList.reduce((s, b) => s + b.limit, 0);
+        openConfirmDialog(
+          'Apply Auto-Calculated Budget?',
+          `Based on your ${monthCount} month(s) of actual transactions (plus prorated insurance premiums if any), this sets ${dynamicList.length} category budgets totaling ${formatMoney(totalSug)}/mo. You can tweak any category afterward.`,
+          async () => {
+            await mutateState((st) => {
+              dynamicList.forEach((sb) => {
+                const idx = st.budgets.findIndex((b) => b.category === sb.category);
+                if (idx >= 0) st.budgets[idx].limit = sb.limit;
+                else st.budgets.push({ id: uid('b'), category: sb.category, limit: sb.limit });
+              });
+            });
+            showToast('Dynamic monthly budget applied from your data!', 'success');
+          },
+          'Apply Budget',
+          false
+        );
+      }
       else if (act === 'cycle-fixed') {
         ui.dashFixedFilter = ui.dashFixedFilter === 'ALL' ? 'FIXED' : ui.dashFixedFilter === 'FIXED' ? 'VARIABLE' : 'ALL';
         ui.dashCategoryFilter = 'ALL';
