@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#2563eb" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
-  <title>LedgerPulse v2.5 — Offline Private Vault</title>
+  <title>LedgerPulse v2.6 — Offline Private Vault</title>
   <style>
     :root {
       --bg: #f4f6fb; --surface: #ffffff; --surface-2: #f8fafc; --surface-3: #eef2f7;
@@ -395,7 +395,7 @@
       <div class="brand">
         <div class="brand-logo" id="sidebar-logo">₹</div>
         <div style="min-width:0;">
-          <div class="brand-title">LedgerPulse <span class="version-badge">v2.5</span></div>
+          <div class="brand-title">LedgerPulse <span class="version-badge">v2.6</span></div>
           <div class="brand-sub">Offline Private Vault</div>
         </div>
       </div>
@@ -435,17 +435,7 @@
 
 <script>
 /* =====================================================================
- * LedgerPulse v2.5 — Complete Zero-Network Personal Finance & Policy OS
- * Upgrades in v2.5:
- *  - Offline Bank CSV Statement Importer (auto-detects HDFC/ICICI/SBI/Axis/
- *    Kotak/standard Debit+Credit or single signed Amount columns, handles
- *    quoted fields, DD/MM vs MM/DD dates, auto-categorizes expenses & income,
- *    skips duplicates, and lets you review, recategorize, change type, or
- *    skip/uncheck any row before importing).
- *  - Keeps every v2.4 feature intact (Expense Mix highest-spent banner &
- *    category filter chips, Office Dining & Home Loan defaults, Manage
- *    Categories add/delete, Day/Week/Month/Year strip, AES-256-GCM vault,
- *    Insurance Policies, Smart SMS Paste Parser, Backup/Restore).
+ * LedgerPulse v2.6 — Complete Zero-Network Personal Finance & Policy OS
  * ===================================================================== */
 (function () {
   'use strict';
@@ -547,7 +537,7 @@
   function getWeekRange(baseISO) {
     const [y, m, d] = baseISO.split('-').map(Number);
     const dt = new Date(y, m - 1, d);
-    const day = dt.getDay(); // 0=Sun..6=Sat
+    const day = dt.getDay();
     const diffToMon = day === 0 ? -6 : 1 - day;
     const start = new Date(y, m - 1, d + diffToMon);
     const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
@@ -669,6 +659,7 @@
       liabilities: [],
       policies: [],
       customCategories: { income: [], expense: [], investment: [], transfer: [] },
+      learnedRules: {},
       updatedAt: new Date().toISOString()
     };
   }
@@ -742,6 +733,15 @@
             .map((x) => String(x || '').trim().slice(0, 40))
             .filter((x, i, a) => x && a.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i);
         }
+      });
+    }
+    if (raw.learnedRules && typeof raw.learnedRules === 'object') {
+      Object.entries(raw.learnedRules).forEach(([k, v]) => {
+        const cleanK = String(k || '').trim().toLowerCase().slice(0, 48);
+        if (!cleanK || !v || typeof v !== 'object') return;
+        const rType = TX_TYPES.includes(v.type) ? v.type : 'expense';
+        const rCat = String(v.category || '').trim().slice(0, 60);
+        if (rCat) base.learnedRules[cleanK] = { type: rType, category: rCat };
       });
     }
     base.updatedAt = raw.updatedAt || new Date().toISOString();
@@ -1138,7 +1138,7 @@
           <div class="row" style="gap:12px;">
             <div class="brand-logo" style="width:44px;height:44px;font-size:20px;">₹</div>
             <div>
-              <div class="brand-title" style="font-size:19px;">LedgerPulse <span class="version-badge">v2.5</span></div>
+              <div class="brand-title" style="font-size:19px;">LedgerPulse <span class="version-badge">v2.6</span></div>
               <div class="small muted">Zero-network personal finance, CSV import &amp; policy vault</div>
             </div>
           </div>
@@ -1860,6 +1860,7 @@
                 if (l) l.balance = Math.max(0, l.balance - rec.amount);
               }
             }
+            if (rec.merchant) learnCategoryRule(rec.merchant, rec.type, rec.category, s);
           });
           if (ok) { closeModal(); showToast(existing ? 'Transaction updated' : 'Transaction added', 'success'); }
         };
@@ -2016,22 +2017,29 @@
           <div class="field"><label for="plm-prem">Premium</label><input class="input" id="plm-prem" type="number" step="0.01" value="${escapeHtml(p.premium)}" /></div>
           <div class="field"><label for="plm-freq">Frequency</label><select class="select" id="plm-freq">${FREQUENCIES.map((f) => `<option value="${escapeHtml(f)}" ${p.frequency === f ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')}</select></div>
           <div class="field"><label for="plm-ren">Renewal Date</label><input class="input" id="plm-ren" type="date" value="${escapeHtml(p.renewalDate)}" /></div>
+          <div class="field"><label for="plm-nom">Nominee</label><input class="input" id="plm-nom" value="${escapeHtml(p.nominee)}" /></div>
         </div>
-        <div class="field"><label for="plm-nom">Nominee</label><input class="input" id="plm-nom" value="${escapeHtml(p.nominee)}" /></div>
-        <div class="field"><label for="plm-notes">Agent / TPA / Notes</label><textarea class="textarea" id="plm-notes" style="min-height:60px;">${escapeHtml(p.notes)}</textarea></div>`,
+        <div class="field"><label for="plm-notes">Notes (TPA / Agent / Claim info)</label><textarea class="textarea" id="plm-notes" style="min-height:60px;">${escapeHtml(p.notes)}</textarea></div>`,
       foot: `<div>${existing ? `<button class="btn btn-danger-soft btn-sm" id="plm-del" type="button">Delete</button>` : ''}</div><div class="row" style="gap:6px;"><button class="btn" data-close-modal>Cancel</button><button class="btn btn-primary" id="plm-save" type="button">Save Policy</button></div>`,
       onOpen: (m) => {
         m.querySelector('#plm-save').onclick = async () => {
           const name = m.querySelector('#plm-name').value.trim();
-          const sum = safeNum(m.querySelector('#plm-sum').value, 0);
-          const prem = safeNum(m.querySelector('#plm-prem').value, 0);
-          if (!name || !isValidAmount(sum, true) || !isValidAmount(prem, true)) { showToast('Enter a valid policy name and amounts.', 'error'); return; }
+          if (!name) { showToast('Enter a policy name.', 'error'); return; }
+          const sumAssured = safeNum(m.querySelector('#plm-sum').value, 0);
+          const premium = safeNum(m.querySelector('#plm-prem').value, 0);
+          if (!isValidAmount(sumAssured, true) || !isValidAmount(premium, true)) { showToast('Enter valid policy amounts.', 'error'); return; }
           const rec = {
-            id: existing ? existing.id : uid('pol'), name,
-            insurer: m.querySelector('#plm-ins').value.trim(), type: m.querySelector('#plm-type').value,
-            policyNumber: m.querySelector('#plm-num').value.trim(), sumAssured: sum, premium: prem,
-            frequency: m.querySelector('#plm-freq').value, renewalDate: m.querySelector('#plm-ren').value,
-            nominee: m.querySelector('#plm-nom').value.trim(), notes: m.querySelector('#plm-notes').value.trim()
+            id: existing ? existing.id : uid('pol'),
+            name,
+            insurer: m.querySelector('#plm-ins').value.trim(),
+            type: m.querySelector('#plm-type').value,
+            policyNumber: m.querySelector('#plm-num').value.trim(),
+            sumAssured,
+            premium,
+            frequency: m.querySelector('#plm-freq').value,
+            renewalDate: m.querySelector('#plm-ren').value,
+            nominee: m.querySelector('#plm-nom').value.trim(),
+            notes: m.querySelector('#plm-notes').value.trim()
           };
           const ok = await mutateState((s) => {
             if (existing) { const i = s.policies.findIndex((x) => x.id === existing.id); if (i >= 0) s.policies[i] = rec; }
@@ -2048,8 +2056,41 @@
     });
   }
 
-  /* ---------- 15. Smart Auto-Categorizer (Shared by CSV & SMS) ---------- */
+  /* ---------- 15. Smart Auto-Categorizer & Auto-Learn Memory ---------- */
+  function normalizeRuleKey(text) {
+    return String(text || '')
+      .toLowerCase()
+      .replace(/\b(upi|neft|rtgs|imps|ach|nach|ecs|pos|atm|ref|txn|order|payment|paid|to|from|by|at|via|bangalore|mumbai|delhi|india|ltd|pvt|inc)\b/g, ' ')
+      .replace(/[^a-z ]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .split(' ')
+      .filter((w) => w.length >= 3)
+      .slice(0, 3)
+      .join(' ')
+      .slice(0, 48);
+  }
+  function learnCategoryRule(merchantOrDesc, type, category, targetState = state) {
+    if (!targetState || !category || category === 'Other' || category === 'Other Income' || category === 'Other Investment') return;
+    if (!targetState.learnedRules || typeof targetState.learnedRules !== 'object') targetState.learnedRules = {};
+    const key = normalizeRuleKey(merchantOrDesc);
+    if (!key || key.length < 3) return;
+    targetState.learnedRules[key] = { type: TX_TYPES.includes(type) ? type : 'expense', category: String(category).slice(0, 60) };
+  }
+  function findLearnedRule(text) {
+    const rules = state && state.learnedRules;
+    if (!rules) return null;
+    const key = normalizeRuleKey(text);
+    if (key && rules[key]) return rules[key];
+    const low = String(text || '').toLowerCase();
+    for (const [k, val] of Object.entries(rules)) {
+      if (k.length >= 4 && low.includes(k)) return val;
+    }
+    return null;
+  }
   function guessCategory(text, type) {
+    const learned = findLearnedRule(text);
+    if (learned && (!type || learned.type === type)) return learned.category;
     const t = String(text || '').toLowerCase();
     if (type === 'income') {
       if (/salary|payroll|neft.*sal|employer/.test(t)) return 'Salary';
@@ -2074,7 +2115,6 @@
       if (/wallet|paytm add/.test(t)) return 'Wallet Top-up';
       return 'Account Transfer';
     }
-    // Expense rules (ordered specific -> general)
     if (/home loan|housing loan|hdfc ltd.*emi|lichfl/.test(t)) return 'Home Loan';
     if (/office|cafeteria|canteen|sodexo|pluxee|meal card/.test(t)) return 'Office Dining';
     if (/swiggy|zomato|restaurant|cafe|coffee|starbucks|mcdonald|kfc|domino|pizza|bistro|dine|food/.test(t)) return 'Dining';
@@ -2222,19 +2262,20 @@
         amount = Math.abs(rawAmt);
       }
       if (!isValidAmount(amount)) continue;
-      // Refine investment / transfer heuristics cleanly
       const dl = desc.toLowerCase();
       if (type === 'expense') {
         if (/sip|mutual fund|groww|kuvera|zerodha|ppf|nps/.test(dl)) type = 'investment';
         else if (/credit card bill|self transfer|own account|atm cash/.test(dl)) type = 'transfer';
       }
       const dup = isDuplicateTx(date, amount, type);
+      const learned = findLearnedRule(desc);
+      if (learned && learned.type) type = learned.type;
       items.push({
         include: !dup,
         dup,
         date,
         type,
-        category: guessCategory(desc, type),
+        category: learned ? learned.category : guessCategory(desc, type),
         amount,
         mode: guessMode(desc),
         merchant: desc.slice(0, 64) || 'Bank Entry',
@@ -2373,6 +2414,7 @@
                 amount: it.amount, mode: it.mode, merchant: it.merchant, notes: it.notes,
                 source: 'csv', liabilityId: ''
               });
+              learnCategoryRule(it.merchant, it.type, it.category, s);
             });
           });
           if (ok) { closeModal(); showToast(`Imported ${chosen.length} CSV transactions`, 'success'); }
@@ -2403,7 +2445,9 @@
       const merMatch = stripped.match(/\b(?:at|to|info|by|from)\s+([A-Za-z0-9 &._\-]{2,36})/i);
       const merchant = merMatch ? merMatch[1].trim() : (type === 'income' ? 'Bank Credit' : 'Bank Debit');
       const dup = isDuplicateTx(date, amount, type);
-      items.push({ include: !dup, dup, date, type, category: guessCategory(stripped, type), amount, mode: guessMode(stripped), merchant, notes: tail ? `A/c ${tail}` : 'SMS Paste' });
+      const learned = findLearnedRule(merchant || stripped);
+      const finalType = (learned && learned.type) ? learned.type : type;
+      items.push({ include: !dup, dup, date, type: finalType, category: learned ? learned.category : guessCategory(stripped, finalType), amount, mode: guessMode(stripped), merchant, notes: tail ? `A/c ${tail}` : 'SMS Paste' });
     });
     return items;
   }
@@ -2449,7 +2493,12 @@
         };
         m.querySelector('#sms-imp-btn').onclick = async () => {
           const chosen = items.filter((x) => x.include && isValidAmount(x.amount));
-          const ok = await mutateState((s) => { chosen.forEach((it) => s.transactions.push({ id: uid('tx'), date: it.date, type: it.type, category: it.category, amount: it.amount, mode: it.mode, merchant: it.merchant, notes: it.notes, source: 'sms', liabilityId: '' })); });
+          const ok = await mutateState((s) => {
+            chosen.forEach((it) => {
+              s.transactions.push({ id: uid('tx'), date: it.date, type: it.type, category: it.category, amount: it.amount, mode: it.mode, merchant: it.merchant, notes: it.notes, source: 'sms', liabilityId: '' });
+              learnCategoryRule(it.merchant, it.type, it.category, s);
+            });
+          });
           if (ok) { closeModal(); showToast(`Imported ${chosen.length} SMS entries`, 'success'); }
         };
         renderSms(m);
@@ -2638,7 +2687,6 @@
   document.getElementById('btn-lock-top').onclick = lockVaultNow;
   document.getElementById('btn-add-top').onclick = () => openTransactionModal();
 
-  // Chart tooltips
   const showTip = (el, x, y) => {
     const html = el.getAttribute('data-tip'); if (!html) return;
     tooltipEl.innerHTML = html; tooltipEl.style.display = 'block';
