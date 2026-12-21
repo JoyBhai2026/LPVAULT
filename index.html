@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>LedgerPulse v2.3 — Private Offline Finance &amp; Investment OS</title>
+  <title>LedgerPulse v2.4 — Private Offline Finance &amp; Investment OS</title>
   <style>
     :root {
       --bg: #f4f6fa;
@@ -771,7 +771,7 @@
       <div class="row-nowrap">
         <div class="brand-mark" aria-hidden="true">₹</div>
         <div class="min-w-0">
-          <div style="font-weight:800;font-size:15px;letter-spacing:-0.02em;">LedgerPulse <span class="pill pill-green" style="font-size:10px;padding:1px 6px;">v2.3</span></div>
+          <div style="font-weight:800;font-size:15px;letter-spacing:-0.02em;">LedgerPulse <span class="pill pill-green" style="font-size:10px;padding:1px 6px;">v2.4</span></div>
           <div class="sub" style="margin-top:0;font-size:11px;">Offline Private Vault</div>
         </div>
       </div>
@@ -818,7 +818,7 @@
 
   <script>
     /**
-     * LedgerPulse v2.3 — Hardened, Complete, Zero-Network, Mobile-First Finance OS
+     * LedgerPulse v2.4 — Hardened, Complete, Zero-Network, Mobile-First Finance OS
      * -----------------------------------------------------------------------------
      * Security & UX guarantees:
      *  - Zero external CDNs, zero servers, strict CSP (connect-src 'none')
@@ -829,6 +829,8 @@
      *  - Exact 4-type accounting (Income, Expense, Investment, Transfer) + Debt + Policies
      *  - On-device Smart SMS Paste parser (strips bank disclaimers before OTP check)
      *  - At-a-glance Day, Week (Mon-Sun), Month & Year Received vs. Spent overview
+     *  - Category filtering + Highest category highlight on Overview Expense Mix
+     *  - Built-in Office Dining & Home Loan defaults + custom category manager
      *  - 100% backward-compatible with ledgerpulse_vault_v2 & .lpvault backups
      */
     (function () {
@@ -858,7 +860,7 @@
 
       const CATEGORIES = {
         income: ['Salary', 'Bonus', 'Freelance', 'Business', 'Dividends', 'Interest', 'Rental Income', 'Refund / Cashback', 'Other Income'],
-        expense: ['Housing', 'Food & Dining', 'Transport', 'Utilities', 'Healthcare', 'Shopping', 'Subscriptions', 'Entertainment', 'Education', 'Insurance Premium', 'Taxes', 'Travel', 'Other Expense'],
+        expense: ['Housing', 'Home Loan', 'Food & Dining', 'Office Dining', 'Transport', 'Utilities', 'Healthcare', 'Shopping', 'Subscriptions', 'Entertainment', 'Education', 'Insurance Premium', 'Taxes', 'Travel', 'Other Expense'],
         investment: ['Mutual Fund / SIP', 'Stocks / ETF', 'PPF / EPF / NPS', 'Fixed Deposit / Bond', 'Gold / SGB', 'Real Estate', 'Crypto', 'Other Investment'],
         transfer: ['Credit Card Bill', 'Loan Principal', 'Self Transfer', 'Wallet Top-up', 'Other Transfer'],
       };
@@ -929,6 +931,7 @@
       const ui = {
         activeTab: 'dashboard',
         period: 'this_month',
+        dashExpCatFilter: 'all',
         privacyMasked: false,
         txSearch: '',
         txTypeFilter: 'all',
@@ -1065,7 +1068,16 @@
       }
 
       function getCategoriesForType(type) {
-        return CATEGORIES[type] || CATEGORIES.expense;
+        const base = CATEGORIES[type] || CATEGORIES.expense;
+        const custom = (state && state.customCategories && Array.isArray(state.customCategories[type]))
+          ? state.customCategories[type]
+          : [];
+        const merged = [...base];
+        for (const c of custom) {
+          const clean = String(c || '').trim();
+          if (clean && !merged.some((x) => x.toLowerCase() === clean.toLowerCase())) merged.push(clean);
+        }
+        return merged;
       }
 
       function typeMeta(type) {
@@ -1176,6 +1188,7 @@
           goals: [],
           liabilities: [],
           policies: [],
+          customCategories: { income: [], expense: [], investment: [], transfer: [] },
         };
       }
 
@@ -1210,7 +1223,7 @@
         tx.push(
           { id: generateId('tx'), type: 'income', title: 'Quarterly Dividend', category: 'Dividends', amount: sc(4200), date: iso(0, 10), account: 'Bank Account', notes: '' },
           { id: generateId('tx'), type: 'expense', title: 'Pharmacy & Checkup', category: 'Healthcare', amount: sc(2600), date: iso(0, 14), account: 'UPI / Cash', notes: '' },
-          { id: generateId('tx'), type: 'expense', title: 'Lunch & Coffee', category: 'Food & Dining', amount: sc(480), date: todayIso, account: 'UPI / Cash', notes: 'Sample today entry' },
+          { id: generateId('tx'), type: 'expense', title: 'Lunch & Coffee', category: 'Office Dining', amount: sc(480), date: todayIso, account: 'UPI / Cash', notes: 'Sample today entry' },
           { id: generateId('tx'), type: 'income', title: 'UPI Cashback', category: 'Refund / Cashback', amount: sc(150), date: todayIso, account: 'UPI / Cash', notes: 'Sample today entry' }
         );
 
@@ -1248,6 +1261,7 @@
             { id: generateId('pol'), name: 'Term Life Cover', insurer: 'Sample Life Insurance', type: 'Term Life', policyNumber: 'DEMO-TL-004821', sumAssured: sc(10000000), premium: sc(18500), frequency: 'Annual', renewalDate: iso(0, 28), nominee: 'Spouse', notes: 'Demo entry — reference only' },
             { id: generateId('pol'), name: 'Family Floater Health', insurer: 'Sample Health Insurance', type: 'Health / Medical', policyNumber: 'DEMO-HL-991024', sumAssured: sc(1000000), premium: sc(24000), frequency: 'Annual', renewalDate: iso(5, 1), nominee: 'Family', notes: 'TPA Helpline stored offline (demo)' },
           ],
+          customCategories: { income: [], expense: [], investment: [], transfer: [] },
         };
       }
 
@@ -1371,6 +1385,17 @@
           };
         }).filter(Boolean) : [];
 
+        const rawCustomCats = (raw.customCategories && typeof raw.customCategories === 'object') ? raw.customCategories : {};
+        const sanitizeCatList = (arr) => Array.isArray(arr)
+          ? Array.from(new Set(arr.map((c) => String(c || '').trim().slice(0, 40)).filter(Boolean))).slice(0, 60)
+          : [];
+        const customCategories = {
+          income: sanitizeCatList(rawCustomCats.income),
+          expense: sanitizeCatList(rawCustomCats.expense),
+          investment: sanitizeCatList(rawCustomCats.investment),
+          transfer: sanitizeCatList(rawCustomCats.transfer),
+        };
+
         const validLockMins = [0, 2, 5, 15];
         const autoLockMinutes = validLockMins.includes(Number(raw.autoLockMinutes)) ? Number(raw.autoLockMinutes) : 5;
         const lastBackupAt = isValidISODate(raw.lastBackupAt) ? raw.lastBackupAt : null;
@@ -1390,6 +1415,7 @@
             goals,
             liabilities,
             policies,
+            customCategories,
           },
         };
       }
@@ -2201,7 +2227,7 @@
             <div class="row-nowrap">
               <div class="brand-mark" style="width:42px;height:42px;font-size:18px;">₹</div>
               <div>
-                <h1 style="margin:0;font-size:21px;font-weight:800;letter-spacing:-0.02em;">LedgerPulse <span class="pill pill-green">v2.3</span></h1>
+                <h1 style="margin:0;font-size:21px;font-weight:800;letter-spacing:-0.02em;">LedgerPulse <span class="pill pill-green">v2.4</span></h1>
                 <p class="sub" style="margin:2px 0 0;">Zero-network personal finance, investments &amp; policy vault</p>
               </div>
             </div>
@@ -2541,9 +2567,19 @@
         const pulseRows = computeTimeframeSnapshot();
         const periodLabel = getPeriodLabel(ui.period);
         const series = computeLast6MonthsSeries();
-        const expItems = Object.entries(s.expByCat)
+        const expItemsAll = Object.entries(s.expByCat)
           .sort((a, b) => b[1] - a[1])
           .map(([label, value], i) => ({ label, value, color: CHART_PALETTE[i % CHART_PALETTE.length] }));
+        if (ui.dashExpCatFilter !== 'all' && !expItemsAll.some((it) => it.label === ui.dashExpCatFilter)) {
+          ui.dashExpCatFilter = 'all';
+        }
+        const topExpCat = expItemsAll[0] || null;
+        const topExpPct = (topExpCat && s.pExp > 0) ? (topExpCat.value / s.pExp) * 100 : 0;
+        const activeExpItems = ui.dashExpCatFilter === 'all'
+          ? expItemsAll
+          : expItemsAll.filter((it) => it.label === ui.dashExpCatFilter);
+        const activeExpTotal = activeExpItems.reduce((sum, it) => sum + it.value, 0);
+        const activeExpShare = s.pExp > 0 ? (activeExpTotal / s.pExp) * 100 : 0;
         const monthExp = getCurrentMonthExpenseMap();
         const upcomingPolicies = getSortedPolicies('').filter((p) => {
           const d = daysFromToday(p.renewalDate);
@@ -2669,15 +2705,35 @@
           <div class="grid grid-chart-main">
             <div class="card stack" style="gap:10px;">
               <div class="row-between">
-                <h2 class="h2">6-Month Cash Flow</h2>
-                <span class="sub">Hover or tap bars</span>
+                <h2 class="h2">Cash Flow (6M)</h2>
+                <span class="sub">Income vs. Expense vs. Investment</span>
               </div>
               <div class="chart-box">${renderCashFlowChart(series)}</div>
             </div>
 
             <div class="card stack" style="gap:10px;">
-              <h2 class="h2">Expense Mix</h2>
-              <div class="chart-box">${renderDonutChart(expItems, 'Spent', formatCompact(s.pExp))}</div>
+              <div class="row-between">
+                <h2 class="h2">Expense Mix</h2>
+                ${ui.dashExpCatFilter !== 'all' ? `<button type="button" data-action="dash-exp-cat" data-cat="all" class="btn btn-ghost btn-sm" style="min-height:28px;padding:0 8px;font-size:11.5px;">Clear filter</button>` : ''}
+              </div>
+              ${topExpCat ? `
+                <div class="banner banner-amber" style="padding:8px 12px;font-size:12px;">
+                  <span>🏆 Highest spent: <strong>${escapeHtml(topExpCat.label)}</strong></span>
+                  <strong class="tabular sensitive">${escapeHtml(formatMoney(topExpCat.value))} (${topExpPct.toFixed(0)}%)</strong>
+                </div>
+              ` : ''}
+              ${expItemsAll.length > 0 ? `
+                <div class="chip-row" style="gap:5px;" role="group" aria-label="Filter expense categories">
+                  <button type="button" class="chip ${ui.dashExpCatFilter === 'all' ? 'active' : ''}" data-action="dash-exp-cat" data-cat="all" style="min-height:30px;padding:3px 10px;font-size:11.5px;">All</button>
+                  ${expItemsAll.map((it) => `
+                    <button type="button" class="chip ${ui.dashExpCatFilter === it.label ? 'active' : ''}" data-action="dash-exp-cat" data-cat="${escapeHtml(it.label)}" style="min-height:30px;padding:3px 10px;font-size:11.5px;">${escapeHtml(it.label)}</button>
+                  `).join('')}
+                </div>
+              ` : ''}
+              <div class="chart-box">${renderDonutChart(activeExpItems, ui.dashExpCatFilter === 'all' ? 'Spent' : ui.dashExpCatFilter.slice(0, 12), formatCompact(activeExpTotal))}</div>
+              ${ui.dashExpCatFilter !== 'all' && s.pExp > 0 ? `
+                <div class="sub" style="text-align:center;">Showing <strong>${escapeHtml(ui.dashExpCatFilter)}</strong>: <strong class="tabular sensitive">${escapeHtml(formatMoney(activeExpTotal))}</strong> (${activeExpShare.toFixed(1)}% of period expenses)</div>
+              ` : ''}
             </div>
           </div>
 
@@ -3355,11 +3411,47 @@
             </div>
 
             <div class="card stack" style="gap:12px;">
-              <h2 class="h2">Data &amp; Danger Zone</h2>
-              <p class="sub">Clearing removes your vault, legacy v1 data, lockout timer, and theme preference from this browser.</p>
-              <div class="row">
-                <button type="button" data-action="load-demo" class="btn btn-soft btn-sm">Load Sample Demo</button>
-                <button type="button" data-action="wipe-completely" class="btn btn-danger btn-sm">Erase Entire Vault</button>
+              <div class="row-between">
+                <div>
+                  <h2 class="h2">Manage Categories</h2>
+                  <p class="sub">Add or remove your own custom categories (defaults include <strong>Office Dining</strong> &amp; <strong>Home Loan</strong>)</p>
+                </div>
+              </div>
+              <form id="custom-cat-form" class="row" style="align-items:flex-end;gap:8px;">
+                <div class="field" style="width:150px;">
+                  <label class="field-label" for="custom-cat-type">Type</label>
+                  <select id="custom-cat-type" class="select">
+                    <option value="expense">Expense</option>
+                    <option value="income">Income</option>
+                    <option value="investment">Investment</option>
+                    <option value="transfer">Transfer</option>
+                  </select>
+                </div>
+                <div class="field flex-1" style="min-width:160px;">
+                  <label class="field-label" for="custom-cat-name">New Category Name</label>
+                  <input id="custom-cat-name" maxlength="40" required class="input" placeholder="e.g., Pet Care, Side Hustle" />
+                </div>
+                <button type="submit" class="btn btn-primary">+ Add</button>
+              </form>
+              <div class="grid grid-2" style="gap:10px;">
+                ${['expense', 'income', 'investment', 'transfer'].map((t) => {
+                  const customList = (state.customCategories && Array.isArray(state.customCategories[t])) ? state.customCategories[t] : [];
+                  return `
+                    <div class="stat-mini stack" style="gap:6px;">
+                      <strong style="font-size:12px;text-transform:uppercase;letter-spacing:0.03em;color:var(--muted);">${escapeHtml(t)} Custom (${customList.length})</strong>
+                      ${customList.length === 0 ? `<span class="sub" style="margin:0;">No custom ${escapeHtml(t)} categories yet.</span>` : `
+                        <div class="row" style="gap:6px;">
+                          ${customList.map((c) => `
+                            <span class="pill" style="padding-right:4px;">
+                              <span>${escapeHtml(c)}</span>
+                              <button type="button" data-action="del-custom-cat" data-type="${t}" data-name="${escapeHtml(c)}" aria-label="Delete ${escapeHtml(c)}" style="border:0;background:transparent;color:var(--neg);cursor:pointer;font-weight:800;padding:0 4px;line-height:1;">✕</button>
+                            </span>
+                          `).join('')}
+                        </div>
+                      `}
+                    </div>
+                  `;
+                }).join('')}
               </div>
             </div>
           </div>
@@ -3696,7 +3788,7 @@
             <div class="field">
               <label class="field-label" for="bud-cat">Expense Category</label>
               <select id="bud-cat" class="select" ${existing ? 'disabled' : ''}>
-                ${CATEGORIES.expense.map((c) => `<option value="${escapeHtml(c)}" ${(existing?.category || CATEGORIES.expense[0]) === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+                ${getCategoriesForType('expense').map((c) => `<option value="${escapeHtml(c)}" ${(existing?.category || getCategoriesForType('expense')[0]) === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
               </select>
             </div>
             <div class="field">
@@ -4592,7 +4684,7 @@
               <h3 id="modal-title-heading" class="h2">Download Full Backup</h3>
               <button type="button" data-action="close-modal" class="btn btn-ghost btn-icon-sm" aria-label="Close">✕</button>
             </div>
-            <p class="sub">Includes Transactions, Portfolio, Budgets, Goals, Liabilities &amp; Insurance Policies.</p>
+            <p class="sub">Includes Transactions, Portfolio, Budgets, Goals, Liabilities, Insurance Policies &amp; Custom Categories.</p>
 
             ${cryptoAvailable ? `
               <form id="exp-enc-form" class="card stack" style="gap:10px;background:var(--surface-2);">
@@ -4868,6 +4960,18 @@
           }, 140);
         });
 
+        document.getElementById('pol-search')?.addEventListener('input', (e) => {
+          ui.policySearch = e.target.value;
+          clearTimeout(polSearchDebounce);
+          polSearchDebounce = setTimeout(() => {
+            const area = document.getElementById('pol-results-area');
+            if (area) {
+              area.innerHTML = renderPolicyCardsMarkup();
+              applyPrivacyMasks();
+            }
+          }, 140);
+        });
+
         document.getElementById('pref-currency')?.addEventListener('change', async (e) => {
           const val = e.target.value;
           if (!CURRENCIES[val]) return;
@@ -4891,6 +4995,26 @@
           const val = Math.max(-MAX_AMOUNT, Math.min(MAX_AMOUNT, roundMoney(document.getElementById('pref-opening').value)));
           const ok = await mutateState((s) => { s.openingBalance = val; });
           if (ok) showToast('Opening cash balance updated.', 'success');
+        });
+
+        document.getElementById('custom-cat-form')?.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const type = document.getElementById('custom-cat-type').value;
+          const name = document.getElementById('custom-cat-name').value.trim().slice(0, 40);
+          if (!name) return;
+          const existingAll = getCategoriesForType(type);
+          if (existingAll.some((c) => c.toLowerCase() === name.toLowerCase())) {
+            showToast(`"${name}" already exists in ${type} categories.`, 'warning');
+            return;
+          }
+          const ok = await mutateState((s) => {
+            if (!s.customCategories || typeof s.customCategories !== 'object') {
+              s.customCategories = { income: [], expense: [], investment: [], transfer: [] };
+            }
+            if (!Array.isArray(s.customCategories[type])) s.customCategories[type] = [];
+            s.customCategories[type].push(name);
+          });
+          if (ok) showToast(`Added custom category "${name}".`, 'success');
         });
       }
 
@@ -4925,6 +5049,30 @@
               ui.period = p;
               renderApp();
             }
+            break;
+          }
+          case 'dash-exp-cat': {
+            ui.dashExpCatFilter = target.getAttribute('data-cat') || 'all';
+            renderApp();
+            break;
+          }
+          case 'del-custom-cat': {
+            const type = target.getAttribute('data-type');
+            const name = target.getAttribute('data-name');
+            if (!type || !name) break;
+            openConfirmDialog({
+              title: `Delete "${name}"?`,
+              message: 'Removes this custom category from dropdowns. Existing past transactions using it will remain untouched.',
+              confirmLabel: 'Delete Category',
+              onConfirm: async () => {
+                const ok = await mutateState((s) => {
+                  if (s.customCategories && Array.isArray(s.customCategories[type])) {
+                    s.customCategories[type] = s.customCategories[type].filter((c) => c !== name);
+                  }
+                });
+                if (ok) showToast(`Deleted "${name}".`, 'info');
+              },
+            });
             break;
           }
           case 'toggle-privacy':
