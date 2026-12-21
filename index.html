@@ -165,22 +165,6 @@
     .pill:hover { color: var(--text); }
     .pill.active { background: var(--primary); color: #fff; }
 
-    /* Compact Square Metric Grid (3x2 desktop / 2x3 mobile) */
-    .metric-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    @media (max-width: 680px) { .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
-    .metric-tile {
-      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
-      min-height: 112px; box-shadow: var(--shadow); position: relative; overflow: hidden; transition: transform 0.12s, border-color 0.15s;
-    }
-    .metric-tile.clickable { cursor: pointer; }
-    .metric-tile.clickable:hover { border-color: var(--primary); transform: translateY(-1px); }
-    .metric-tile.active-filter { border-color: var(--indigo); box-shadow: 0 0 0 2px var(--indigo-soft); }
-    .metric-accent { position: absolute; top: 0; left: 0; right: 0; height: 3px; }
-    .metric-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-    .metric-value { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
-    .metric-sub { font-size: 11px; color: var(--text-muted); line-height: 1.25; }
-
     /* Badges & Chips */
     .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
     .badge-teal { background: var(--primary-soft); color: var(--primary); }
@@ -210,7 +194,6 @@
     .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
     .btn-sm { min-height: 30px; padding: 4px 9px; font-size: 12px; border-radius: 8px; }
     .btn-icon { min-width: 36px; padding: 6px; }
-    .btn-icon-lg { min-width: 40px; min-height: 40px; padding: 6px; }
 
     /* Forms */
     .field { display: flex; flex-direction: column; gap: 4px; }
@@ -223,12 +206,11 @@
     textarea { resize: vertical; min-height: 92px; }
     @media (max-width: 640px) { input, select, textarea { font-size: 16px; min-height: 42px; } }
 
-    /* Bars, Gauges & Charts */
+    /* Bars & Charts */
     .progress-track { height: 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; position: relative; }
     .progress-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
     .pace-marker { position: absolute; top: -1px; bottom: -1px; width: 2px; background: var(--text); opacity: 0.7; }
-    .split-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--surface-2); gap: 1px; }
-    .chart-box { width: 100%; min-height: 170px; display: flex; align-items: center; justify-content: center; }
+    .chart-box { width: 100%; min-height: 165px; display: flex; align-items: center; justify-content: center; }
     .chart-box svg { width: 100%; height: auto; display: block; overflow: visible; }
 
     /* Lists & Responsive Tables */
@@ -335,7 +317,6 @@
     ]);
 
     const FOOD_CATEGORIES = new Set(['Groceries', 'Dining', 'Office Dining']);
-
     const CHART_COLORS = ['#0f766e', '#4f46e5', '#e11d48', '#0891b2', '#d97706', '#7c3aed', '#059669', '#ec4899'];
 
     const NAV_ITEMS = [
@@ -361,7 +342,6 @@
     let unlockLockedUntil = 0;
     let modalReturnFocus = null;
 
-    // Interactive Dashboard & Filter State
     let ui = {
       dashPeriod: 'month',      // today | week | month | quarter | year | all
       dashCategoryFilter: 'ALL',
@@ -591,7 +571,7 @@
       const out = createEmptyState(cur, Number(raw.settings?.openingBalance) || 0);
       out.isDemo = Boolean(raw.isDemo);
       out.settings.autoLockMins = [0, 2, 5, 15].includes(Number(raw.settings?.autoLockMins)) ? Number(raw.settings.autoLockMins) : 5;
-      out.settings.theme = ['system', 'light', 'dark'].includes(raw.settings?.theme) ? raw.settings.theme : 'system';
+      out.settings.theme = ['system', 'light', 'dark'].includes(raw.settings?.theme) ? raw.settings.theme : 'light';
       out.settings.csvDateOrder = raw.settings?.csvDateOrder === 'MDY' ? 'MDY' : 'DMY';
       out.settings.lastBackupAt = isValidISODate(raw.settings?.lastBackupAt) ? raw.settings.lastBackupAt : null;
 
@@ -707,7 +687,7 @@
           localStorage.setItem(STORAGE_KEY_V2, JSON.stringify({ format: 'ledgerpulse_vault_v2', encrypted: false, data: nextState }));
         }
         return true;
-      } catch (e) {
+      } catch {
         showToast('Storage full or blocked! Export an .lpvault backup now.', 'danger');
         return false;
       }
@@ -722,7 +702,7 @@
         applyTheme();
         renderApp();
         return true;
-      } catch (e) {
+      } catch {
         state = JSON.parse(prev);
         showToast('Could not save change.', 'danger');
         return false;
@@ -731,8 +711,14 @@
 
     function applyTheme() {
       const t = state?.settings?.theme || 'light';
-      if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
-      else document.documentElement.setAttribute('data-theme', 'light');
+      if (t === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else if (t === 'system') {
+        const prefersDark = Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
+      } else {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
     }
 
     function resetIdleTimer() {
@@ -752,7 +738,7 @@
     }
 
     /* ============================================================
-       7. ACCOUNTING, TOP 6 METRICS & DYNAMIC PERIOD SERIES
+       7. ACCOUNTING, METRICS & DYNAMIC PERIOD SERIES
        ============================================================ */
     function getPeriodBounds(period) {
       const now = new Date();
@@ -764,7 +750,7 @@
         return { label: 'Today', start: s, end: s, prevStart: prev, prevEnd: prev, daysTotal: 1, daysElapsed: 1 };
       }
       if (period === 'week') {
-        const dow = (now.getDay() + 6) % 7; // Mon=0
+        const dow = (now.getDay() + 6) % 7;
         const startD = new Date(y, m, d - dow);
         const endD = new Date(y, m, d - dow + 6);
         const prevS = new Date(y, m, d - dow - 7);
@@ -886,7 +872,7 @@
         }
       } else if (period === 'month') {
         const last = new Date(y, m + 1, 0).getDate();
-        const ranges = [[1, 7], [8, 14], [15, 21], [22, 28], [29, last]].filter(([a, b]) => a <= last);
+        const ranges = [[1, 7], [8, 14], [15, 21], [22, 28], [29, last]].filter(([a]) => a <= last);
         ranges.forEach(([a, b], i) => {
           buckets.push({
             label: `W${i + 1}`,
@@ -1078,6 +1064,73 @@
     }
 
     /* ============================================================
+       9. TOASTS, MODALS & CONFIRMATION DIALOGS
+       ============================================================ */
+    function showToast(message, type = 'info', onUndo = null) {
+      const root = document.getElementById('toast-root');
+      if (!root) return;
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      const span = document.createElement('span');
+      span.textContent = message;
+      el.appendChild(span);
+      if (typeof onUndo === 'function') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-sm';
+        btn.style.cssText = 'min-height:24px;padding:2px 8px;background:rgba(255,255,255,0.2);color:#fff;border-color:rgba(255,255,255,0.35);';
+        btn.textContent = 'Undo';
+        btn.onclick = () => { el.remove(); onUndo(); };
+        el.appendChild(btn);
+      }
+      root.appendChild(el);
+      setTimeout(() => { if (el.parentNode) el.remove(); }, onUndo ? 5500 : 3200);
+    }
+
+    function openModal(innerHtml, opts = {}) {
+      closeModal();
+      modalReturnFocus = document.activeElement;
+      const modalRoot = document.getElementById('modal-root');
+      const backdrop = document.createElement('div');
+      backdrop.className = 'modal-backdrop';
+      backdrop.setAttribute('role', 'dialog');
+      backdrop.setAttribute('aria-modal', 'true');
+      const sheet = document.createElement('div');
+      sheet.className = `modal-sheet${opts.lg ? ' lg' : ''}`;
+      sheet.innerHTML = innerHtml;
+      backdrop.appendChild(sheet);
+      backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeModal(); });
+      sheet.querySelectorAll('[data-close-modal]').forEach((b) => { b.onclick = () => closeModal(); });
+      modalRoot.appendChild(backdrop);
+      const firstInput = sheet.querySelector('input, select, textarea, button:not([data-close-modal])');
+      if (firstInput) setTimeout(() => firstInput.focus(), 20);
+      return sheet;
+    }
+
+    function closeModal() {
+      const modalRoot = document.getElementById('modal-root');
+      if (modalRoot) modalRoot.innerHTML = '';
+      if (modalReturnFocus && typeof modalReturnFocus.focus === 'function') {
+        try { modalReturnFocus.focus(); } catch {}
+        modalReturnFocus = null;
+      }
+    }
+
+    function openConfirmDialog(title, message, onConfirm, confirmLabel = 'Confirm', isDanger = true) {
+      const m = openModal(`
+        <div class="row-between"><h2 class="h2">${escapeHtml(title)}</h2><button class="btn btn-icon btn-sm" type="button" data-close-modal>✕</button></div>
+        <div class="small muted">${escapeHtml(message)}</div>
+        <div class="row" style="justify-content:flex-end;gap:8px;">
+          <button class="btn" type="button" data-close-modal>Cancel</button>
+          <button class="btn ${isDanger ? 'btn-danger' : 'btn-primary'}" type="button" id="cf-ok">${escapeHtml(confirmLabel)}</button>
+        </div>`);
+      m.querySelector('#cf-ok').onclick = async () => {
+        closeModal();
+        if (typeof onConfirm === 'function') await onConfirm();
+      };
+    }
+
+    /* ============================================================
        10. ONBOARDING & UNLOCK GATES
        ============================================================ */
     function showOnboardingGate() {
@@ -1140,6 +1193,7 @@
           vault.key = null;
         }
         await persistState(state);
+        applyTheme();
         renderApp();
       };
       root.querySelector('#ob-demo').onclick = async () => {
@@ -1148,6 +1202,7 @@
         vault.mode = 'none';
         vault.key = null;
         await persistState(state);
+        applyTheme();
         renderApp();
       };
       root.querySelector('#ob-restore').onclick = () => triggerBackupFileInput();
@@ -1227,7 +1282,6 @@
       const s = computePeriodStats(ui.dashPeriod);
       const series = computeDynamicSeries(ui.dashPeriod);
 
-      // Spending Pace Coach Banner
       let coachClass = 'banner-success', coachMsg = `🟢 On Track — ${formatMoney(Math.max(0, s.safeTotal))} cushion`;
       if (s.utilRate !== null && s.utilRate >= 100) {
         coachClass = 'banner-danger';
@@ -1240,7 +1294,6 @@
         coachMsg = `🟡 Spending is ↑ ${s.expDeltaPct}% vs previous period`;
       }
 
-      // Expense Mix items (respecting Fixed/Variable toggle)
       const filteredExpTx = s.inRange.filter((t) => {
         if (t.type !== 'Expense') return false;
         if (ui.dashFixedFilter === 'FIXED' && !FIXED_CATEGORIES.has(t.category)) return false;
@@ -1260,13 +1313,11 @@
           : (expMap[ui.dashCategoryFilter] || 0);
       const totalFoodAmt = filteredExpTx.filter((t) => FOOD_CATEGORIES.has(t.category)).reduce((acc, t) => acc + t.amount, 0);
 
-      // True Spendable Wallet (Income - Fixed Bills - SIPs)
       const spendablePool = roundMoney(s.pInc - s.fixedExp - s.pInv);
       const spendableLeft = roundMoney(spendablePool - s.varExp);
       const trueSafePerDay = roundMoney(spendableLeft / Math.max(1, s.daysLeft));
       const spendablePct = spendablePool > 0 ? Math.min(100, Math.round((s.varExp / spendablePool) * 100)) : 0;
 
-      // Upcoming Insurance Renewals (within 45 days)
       const todayStr = todayISO();
       const upcomingPols = state.policies.filter((p) => {
         if (!p.renewalDate) return false;
@@ -1274,7 +1325,6 @@
         return diff >= 0 && diff <= 45;
       }).sort((a, b) => a.renewalDate.localeCompare(b.renewalDate));
 
-      // Active chart/feed transactions matching category or Total Food lens
       const activeFeedTx = s.inRange.filter((t) => {
         if (ui.dashFixedFilter !== 'ALL' && t.type === 'Expense') {
           if (ui.dashFixedFilter === 'FIXED' && !FIXED_CATEGORIES.has(t.category)) return false;
@@ -1285,20 +1335,13 @@
         return true;
       });
 
-      // Recent Transactions matching active filters
-      const recentTx = [...activeFeedTx]
-        .sort((a, b) => b.date.localeCompare(a.date))
-        .slice(0, 6);
-
-      const fixPct = s.pExp > 0 ? Math.round((s.fixedExp / s.pExp) * 100) : 0;
-      const varPct = s.pExp > 0 ? 100 - fixPct : 0;
+      const recentTx = [...activeFeedTx].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
 
       return `
         <div class="stack">
           ${state.isDemo ? `<div class="banner banner-indigo"><span>✨ Viewing Sample Demo Data</span><button class="btn btn-sm" type="button" data-action="exit-demo">Create Clean Vault</button></div>` : ''}
           ${upcomingPols.length ? `<div class="banner banner-amber"><span>🛡️ Upcoming Renewal: <strong>${escapeHtml(upcomingPols[0].name)}</strong> (${escapeHtml(upcomingPols[0].insurer)}) due <strong>${escapeHtml(upcomingPols[0].renewalDate)}</strong> — <strong class="sensitive">${escapeHtml(formatMoney(upcomingPols[0].premium))}</strong></span><button class="btn btn-sm" type="button" data-action="go-policies">View Policies</button></div>` : ''}
 
-          <!-- Sticky Single Filter Bar -->
           <div class="filter-bar">
             <div class="pill-group" role="tablist" aria-label="Dashboard timeframe">
               ${[['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter'], ['year', 'Year'], ['all', 'All']].map(([k, lbl]) => `
@@ -1312,13 +1355,11 @@
             </div>
           </div>
 
-          <!-- 1-Line Spending Pace Coach -->
           <div class="banner ${coachClass}">
             <span>${escapeHtml(coachMsg)}</span>
             <span class="tiny tabular">Avg/day: <strong class="sensitive">${escapeHtml(formatCompact(s.avgDailySpend))}</strong> • ${s.noSpendDays} no-spend d${s.topExpense ? ` • Top: ${escapeHtml(s.topExpense.category)} (${escapeHtml(formatCompact(s.topExpense.amount))})` : ''}</span>
           </div>
 
-          <!-- True Spendable Wallet Hero Card -->
           <div class="card stack" style="gap:8px;border-left:4px solid var(--primary);">
             <div class="row-between" style="flex-wrap:wrap;gap:6px;">
               <div>
@@ -1331,7 +1372,6 @@
             <div class="progress-track"><div class="progress-fill" style="width:${spendablePct}%;background:${spendablePct >= 90 ? 'var(--danger)' : spendablePct >= 70 ? 'var(--amber)' : 'var(--primary)'};"></div><div class="pace-marker" style="left:${s.pacePct}%;"></div></div>
           </div>
 
-          <!-- Clean 3-Item Quick Strip (Replaces confusing 6-tile grid) -->
           <div class="grid-3">
             <div class="card" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
               <div><div class="tiny muted strong">Savings Rate</div><div class="h2 tabular">${s.savingsRate}%</div></div>
@@ -1349,7 +1389,6 @@
             </div>
           </div>
 
-          <!-- Dynamic Period-Synced Charts -->
           <div class="grid-2">
             <div class="card stack" style="gap:8px;">
               <div class="row-between">
@@ -1368,24 +1407,25 @@
             </div>
           </div>
 
-          <!-- Expense Mix (Highest Spent + Category Filter Chips) & Budget Pace -->
-          <div class="grid-2">
-            <div class="card stack" style="gap:10px;">
-              <div class="row-between">
-                <h2 class="h2">Expense Mix</h2>
+          <div class="card stack" style="gap:10px;">
+            <div class="row-between" style="flex-wrap:wrap;gap:6px;">
+              <h2 class="h2">Expense Mix</h2>
+              <div class="row" style="gap:6px;">
+                <button class="chip ${ui.dashFixedFilter !== 'ALL' ? 'active' : ''}" type="button" data-action="cycle-fixed">${ui.dashFixedFilter === 'ALL' ? 'All Bills' : ui.dashFixedFilter === 'FIXED' ? 'Fixed Only' : 'Variable Only'}</button>
                 ${ui.dashCategoryFilter !== 'ALL' ? `<button class="btn btn-sm" type="button" data-dash-cat="ALL">Clear: ${escapeHtml(isFoodLens ? 'Total Food' : ui.dashCategoryFilter)} ✕</button>` : ''}
               </div>
-              ${highestCat ? `<div class="banner banner-amber" style="padding:7px 10px;font-size:12px;"><span>🏆 Highest spent: <strong>${escapeHtml(highestCat.label)}</strong></span><span class="tabular sensitive">${escapeHtml(formatMoney(highestCat.value))} (${Math.round((highestCat.value / Math.max(1, shownTotal)) * 100)}%)</span></div>` : ''}
-              <div class="chip-wrap">
-                <button class="chip ${ui.dashCategoryFilter === 'ALL' ? 'active' : ''}" type="button" data-dash-cat="ALL">All</button>
-                ${totalFoodAmt > 0 ? `<button class="chip ${isFoodLens ? 'active' : ''}" type="button" data-dash-cat="__FOOD__">🍽 Total Food (${escapeHtml(formatCompact(totalFoodAmt))})</button>` : ''}
-                ${expItemsAll.slice(0, 8).map((it) => `<button class="chip ${ui.dashCategoryFilter === it.label ? 'active' : ''}" type="button" data-dash-cat="${escapeHtml(it.label)}">${escapeHtml(it.label)}</button>`).join('')}
-              </div>
-              <div class="row" style="justify-content:center;gap:14px;flex-wrap:wrap;">
-                ${renderDonutChart(expItemsAll, ui.dashCategoryFilter === 'ALL' ? 'Spent' : isFoodLens ? 'Total Food' : ui.dashCategoryFilter, formatCompact(activeCatTotal))}
-              </div>
             </div>
-          <!-- Day-of-Week & Daily Burn-Down Pace Charts -->
+            ${highestCat ? `<div class="banner banner-amber" style="padding:7px 10px;font-size:12px;"><span>🏆 Highest spent: <strong>${escapeHtml(highestCat.label)}</strong></span><span class="tabular sensitive">${escapeHtml(formatMoney(highestCat.value))} (${Math.round((highestCat.value / Math.max(1, shownTotal)) * 100)}%)</span></div>` : ''}
+            <div class="chip-wrap">
+              <button class="chip ${ui.dashCategoryFilter === 'ALL' ? 'active' : ''}" type="button" data-dash-cat="ALL">All</button>
+              ${totalFoodAmt > 0 ? `<button class="chip ${isFoodLens ? 'active' : ''}" type="button" data-dash-cat="__FOOD__">🍽 Total Food (${escapeHtml(formatCompact(totalFoodAmt))})</button>` : ''}
+              ${expItemsAll.slice(0, 8).map((it) => `<button class="chip ${ui.dashCategoryFilter === it.label ? 'active' : ''}" type="button" data-dash-cat="${escapeHtml(it.label)}">${escapeHtml(it.label)}</button>`).join('')}
+            </div>
+            <div class="row" style="justify-content:center;gap:14px;flex-wrap:wrap;">
+              ${renderDonutChart(expItemsAll, ui.dashCategoryFilter === 'ALL' ? 'Spent' : isFoodLens ? 'Total Food' : ui.dashCategoryFilter, formatCompact(activeCatTotal))}
+            </div>
+          </div>
+
           <div class="grid-2">
             <div class="card stack" style="gap:8px;">
               <div class="row-between">
@@ -1404,7 +1444,6 @@
             </div>
           </div>
 
-          <!-- Balances Strip & Filtered Recent Transactions -->
           <div class="grid-3">
             <div class="card" style="padding:10px 12px;"><div class="tiny muted strong">Liquid Cash</div><div class="h2 tabular sensitive" style="color:var(--primary);">${escapeHtml(formatMoney(bal.liquidCash))}</div></div>
             <div class="card" style="padding:10px 12px;"><div class="tiny muted strong">Portfolio Value</div><div class="h2 tabular sensitive" style="color:var(--indigo);">${escapeHtml(formatMoney(bal.portfolioValue))}</div></div>
@@ -1610,7 +1649,7 @@
               <div class="row-between"><span class="small muted">Encryption Status</span><span class="badge ${vault.mode === 'encrypted' ? 'badge-success' : 'badge-amber'}">${vault.mode === 'encrypted' ? `AES-256-GCM (${Math.round(vault.iterations / 1000)}k)` : 'Unlocked Local Mode'}</span></div>
               <div class="grid-2">
                 <div class="field"><label>Currency</label><select id="set-cur">${Object.keys(CURRENCY_META).map((c) => `<option value="${c}" ${state.settings.currency === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
-                <div class="field"><label>Theme</label><select id="set-theme"><option value="system" ${state.settings.theme === 'system' ? 'selected' : ''}>System</option><option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>Light</option><option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>Dark</option></select></div>
+                <div class="field"><label>Theme</label><select id="set-theme"><option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>Light</option><option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>Dark</option><option value="system" ${state.settings.theme === 'system' ? 'selected' : ''}>System</option></select></div>
               </div>
               <div class="grid-2">
                 <div class="field"><label>Opening Cash Balance</label><input id="set-bal" type="number" step="0.01" inputmode="decimal" value="${state.settings.openingBalance}" /></div>
@@ -1630,7 +1669,6 @@
             </div>
           </div>
 
-          <!-- Manage Custom Categories -->
           <div class="card stack" style="gap:10px;">
             <h2 class="h2">Manage Custom Categories</h2>
             <div class="row" style="flex-wrap:wrap;gap:6px;">
@@ -1644,7 +1682,6 @@
             </div>
           </div>
 
-          <!-- Saved Auto-Learn Rules -->
           <div class="card stack" style="gap:8px;">
             <h2 class="h2">Saved Auto-Learn Rules (${ruleEntries.length})</h2>
             <div class="tiny muted">LedgerPulse remembers these keywords and auto-applies them during bulk CSV &amp; SMS imports.</div>
@@ -1672,7 +1709,7 @@
         <div class="app-shell">
           <aside class="sidebar">
             <div class="brand">
-              <div class="brand-logo" id="sidebar-logo">₹</div>
+              <div class="brand-logo">₹</div>
               <div style="min-width:0;">
                 <div class="brand-title">LedgerPulse <span class="version-badge">v3.0</span></div>
                 <div class="brand-sub">Offline Private Vault</div>
@@ -1737,7 +1774,6 @@
 
       root.querySelectorAll('[data-action]').forEach((b) => b.onclick = () => handleAction(b.dataset.action));
 
-      // In-place search listeners (prevents mobile keyboard jumps)
       const txSearch = root.querySelector('#tx-search');
       if (txSearch) txSearch.oninput = (e) => {
         ui.txSearch = e.target.value; ui.txPage = 1;
@@ -1763,7 +1799,6 @@
         }
       };
 
-      // Vault controls
       const setSave = root.querySelector('#set-save');
       if (setSave) setSave.onclick = async () => {
         await mutateState((st) => {
@@ -1806,7 +1841,6 @@
       else if (act === 'go-plans') { activeView = 'plans'; ui.plansTab = 'budgets'; renderApp(); }
       else if (act === 'go-policies') { activeView = 'plans'; ui.plansTab = 'policies'; renderApp(); }
       else if (act === 'apply-suggested-budget') {
-        // Compute dynamic average monthly spend per category from actual transactions
         const expTxs = state.transactions.filter((t) => t.type === 'Expense');
         if (!expTxs.length) {
           showToast('Import CSV/SMS or add expenses first to auto-calculate budgets.', 'warn');
@@ -1883,7 +1917,7 @@
     }
 
     /* ============================================================
-       13. CRUD MODALS (WITH PER-ROW PATTERN APPROVAL IN v2.9)
+       13. CRUD MODALS
        ============================================================ */
     function openTransactionModal(existing) {
       const curType = existing?.type || 'Expense';
@@ -2156,16 +2190,14 @@
     }
 
     /* ============================================================
-       14. SMART AUTO-CATEGORIZER (LEARNED RULES FIRST)
+       14. SMART AUTO-CATEGORIZER
        ============================================================ */
     function autoCategorize(text, defaultType = 'Expense') {
       const low = String(text || '').toLowerCase();
-      // 1. Check user's learned rules first
       const rules = state?.learnedRules || {};
       for (const [k, v] of Object.entries(rules)) {
         if (k && low.includes(k)) return { type: v.type, category: v.category };
       }
-      // 2. Built-in smart heuristics
       if (/salary|payroll|stipend/.test(low)) return { type: 'Income', category: 'Salary' };
       if (/dividend|interest\s*cr|int\.\s*pd/.test(low)) return { type: 'Income', category: 'Interest' };
       if (/refund|cashback|reversal/.test(low)) return { type: 'Income', category: 'Refund' };
@@ -2188,9 +2220,18 @@
     }
 
     /* ============================================================
-       15. OFFLINE BANK CSV IMPORTER (WITH PER-ROW APPROVE PROMPT)
+       15. OFFLINE BANK CSV IMPORTER (AUTO-DELIMITER + APPROVE PROMPT)
        ============================================================ */
+    function detectDelimiter(text) {
+      const sample = text.split(/\r?\n/).slice(0, 10).join('\n');
+      const counts = { ',': (sample.match(/,/g) || []).length, ';': (sample.match(/;/g) || []).length, '\t': (sample.match(/\t/g) || []).length };
+      if (counts['\t'] > counts[','] && counts['\t'] > counts[';']) return '\t';
+      if (counts[';'] > counts[',']) return ';';
+      return ',';
+    }
+
     function parseCsvRows(text) {
+      const delim = detectDelimiter(text);
       const rows = [];
       let row = [], cur = '', inQ = false;
       for (let i = 0; i < text.length; i++) {
@@ -2201,7 +2242,7 @@
           else cur += ch;
         } else {
           if (ch === '"') inQ = true;
-          else if (ch === ',') { row.push(cur.trim()); cur = ''; }
+          else if (ch === delim) { row.push(cur.trim()); cur = ''; }
           else if (ch === '\n' || ch === '\r') {
             if (ch === '\r' && nxt === '\n') i++;
             row.push(cur.trim());
@@ -2233,9 +2274,9 @@
 
       const m = openModal(`
         <div class="row-between"><h2 class="h2">Import Bank CSV Statement</h2><button class="btn btn-icon btn-sm" type="button" data-close-modal>✕</button></div>
-        <div class="tiny muted">100% offline. Upload a <strong>.csv</strong> downloaded from your bank website. Review, re-categorize, or uncheck rows to skip tagging.</div>
+        <div class="tiny muted">100% offline. Upload a <strong>.csv</strong> downloaded from your bank website (supports comma, semicolon, or tab). Review, re-categorize, or uncheck rows to skip tagging.</div>
         <div class="grid-2">
-          <input id="csv-file" type="file" accept=".csv,text/csv" />
+          <input id="csv-file" type="file" accept=".csv,.tsv,.txt,text/csv" />
           <select id="csv-order"><option value="DMY" ${state.settings.csvDateOrder === 'DMY' ? 'selected' : ''}>DD/MM/YYYY (India/UK)</option><option value="MDY" ${state.settings.csvDateOrder === 'MDY' ? 'selected' : ''}>MM/DD/YYYY (US)</option></select>
         </div>
         <div id="csv-review" class="stack" style="gap:8px;"></div>
@@ -2348,40 +2389,57 @@
         if (!file) return;
         const reader = new FileReader();
         reader.onload = () => {
-          const rows = parseCsvRows(String(reader.result || ''));
-          if (rows.length < 2) return showToast('CSV appears empty or invalid.', 'warn');
-          const headerIdx = rows.findIndex((r) => r.some((c) => /date/i.test(c)) && r.some((c) => /debit|credit|amount|withdrawal|deposit/i.test(c)));
-          const hRow = (headerIdx >= 0 ? rows[headerIdx] : rows[0]).map((c) => c.toLowerCase());
-          const dIdx = hRow.findIndex((c) => /date/.test(c));
-          const mIdx = hRow.findIndex((c) => /narration|description|particular|remark|merchant|details/.test(c));
-          const wIdx = hRow.findIndex((c) => /withdrawal|debit|\bdr\b/.test(c));
-          const cIdx = hRow.findIndex((c) => /deposit|credit|\bcr\b/.test(c));
-          const aIdx = hRow.findIndex((c) => /amount/.test(c));
-          const order = m.querySelector('#csv-order').value;
-          const dataRows = rows.slice((headerIdx >= 0 ? headerIdx : 0) + 1);
-          const toNum = (s) => Math.abs(parseFloat(String(s || '').replace(/[^0-9.\-]/g, '')) || 0);
+          try {
+            const rawText = String(reader.result || '').replace(/^\uFEFF/, '');
+            const rows = parseCsvRows(rawText);
+            if (rows.length < 2) return showToast('CSV appears empty or invalid.', 'warn');
+            const headerIdx = rows.findIndex((r) => r.some((c) => /date/i.test(c)) && r.some((c) => /debit|credit|amount|withdrawal|deposit|dr|cr/i.test(c)));
+            const hRow = (headerIdx >= 0 ? rows[headerIdx] : rows[0]).map((c) => c.toLowerCase());
+            const dIdx = hRow.findIndex((c) => /txn\s*date|transaction\s*date|date/.test(c));
+            const mIdx = hRow.findIndex((c) => /narration|description|particular|remark|merchant|details|payee/.test(c));
+            const wIdx = hRow.findIndex((c) => /withdrawal|debit|\bdr\b/.test(c) && !/cr\/dr|dr\/cr|type/.test(c));
+            const cIdx = hRow.findIndex((c) => /deposit|credit|\bcr\b/.test(c) && !/cr\/dr|dr\/cr|type/.test(c));
+            const aIdx = hRow.findIndex((c) => /amount|\bamt\b/.test(c) && !/withdrawal|debit|deposit|credit|balance|bal/.test(c));
+            const typeColIdx = hRow.findIndex((c) => /cr\/dr|dr\/cr|\btype\b/.test(c));
+            const order = m.querySelector('#csv-order').value;
+            const dataRows = rows.slice((headerIdx >= 0 ? headerIdx : 0) + 1);
+            const toNum = (s) => Math.abs(parseFloat(String(s || '').replace(/[^0-9.\-]/g, '')) || 0);
 
-          parsedItems = [];
-          dataRows.forEach((r) => {
-            const rawDate = dIdx >= 0 ? r[dIdx] : r[0];
-            const merchant = clampStr(mIdx >= 0 ? r[mIdx] : (r[1] || 'Bank Entry'), 80);
-            let amt = 0, type = 'Expense';
-            if (wIdx >= 0 && toNum(r[wIdx]) > 0) { amt = toNum(r[wIdx]); type = 'Expense'; }
-            else if (cIdx >= 0 && toNum(r[cIdx]) > 0) { amt = toNum(r[cIdx]); type = 'Income'; }
-            else if (aIdx >= 0) {
-              const rawAmt = String(r[aIdx] || '');
-              amt = toNum(rawAmt);
-              type = rawAmt.includes('-') ? 'Expense' : /cr/i.test(rawAmt) ? 'Income' : 'Expense';
+            parsedItems = [];
+            dataRows.forEach((r) => {
+              if (!r || r.length < 2) return;
+              const rawDate = dIdx >= 0 ? r[dIdx] : r[0];
+              if (!rawDate || !/\d/.test(rawDate)) return;
+              const merchant = clampStr(mIdx >= 0 ? r[mIdx] : (r[1] || 'Bank Entry'), 80);
+              let amt = 0, type = 'Expense';
+              if (wIdx >= 0 && toNum(r[wIdx]) > 0) { amt = toNum(r[wIdx]); type = 'Expense'; }
+              else if (cIdx >= 0 && toNum(r[cIdx]) > 0) { amt = toNum(r[cIdx]); type = 'Income'; }
+              else if (aIdx >= 0) {
+                const rawAmt = String(r[aIdx] || '');
+                const typeHint = typeColIdx >= 0 ? String(r[typeColIdx] || '') : '';
+                amt = toNum(rawAmt);
+                type = rawAmt.includes('-') || /\bdr\b|debit/i.test(typeHint)
+                  ? 'Expense'
+                  : /\bcr\b|credit/i.test(rawAmt + ' ' + typeHint)
+                    ? 'Income'
+                    : 'Expense';
+              }
+              if (amt <= 0) return;
+              const date = parseFlexDate(rawDate, order);
+              const guess = autoCategorize(merchant, type);
+              const dup = state.transactions.some((t) => t.date === date && Math.abs(t.amount - amt) < 0.01);
+              parsedItems.push({ selected: true, date, merchant, amount: roundMoney(amt), type: guess.type, category: guess.category, dup });
+            });
+            pendingPattern = null;
+            if (!parsedItems.length) {
+              showToast('No transactions matched. Check that your CSV has Date and Amount/Debit/Credit columns.', 'warn');
             }
-            if (amt <= 0) return;
-            const date = parseFlexDate(rawDate, order);
-            const guess = autoCategorize(merchant, type);
-            const dup = state.transactions.some((t) => t.date === date && Math.abs(t.amount - amt) < 0.01);
-            parsedItems.push({ selected: true, date, merchant, amount: roundMoney(amt), type: guess.type, category: guess.category, dup });
-          });
-          pendingPattern = null;
-          renderReview(m);
+            renderReview(m);
+          } catch {
+            showToast('Could not read CSV file. Please check the file format.', 'danger');
+          }
         };
+        reader.onerror = () => showToast('Failed to read the selected file.', 'danger');
         reader.readAsText(file);
       };
 
@@ -2390,9 +2448,10 @@
       m.querySelector('#csv-import-btn').onclick = async () => {
         const chosen = parsedItems.filter((x) => x.selected);
         if (!chosen.length) return;
+        const selectedOrder = m.querySelector('#csv-order').value;
         closeModal();
         const ok = await mutateState((st) => {
-          st.settings.csvDateOrder = m.querySelector('#csv-order').value;
+          st.settings.csvDateOrder = selectedOrder;
           chosen.forEach((it) => {
             st.transactions.push({ id: uid('tx'), date: it.date, type: it.type, category: it.category, amount: it.amount, merchant: it.merchant, notes: 'Imported via CSV' });
             const k = getPatternKey(it.merchant);
